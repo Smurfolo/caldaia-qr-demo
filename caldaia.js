@@ -1,7 +1,5 @@
 const matricola = getParam('id');
-const BRAND = window.BRAND || 'baxi';
 function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
-if (BRAND !== 'baxi') document.body.classList.add('brand-altro');
 let uView = 'home', tView = 'home', flash = '', fotoTmp = [], sigData = null, sigDirty = false;
 const uCtx = {};
 const db = getDb();
@@ -20,7 +18,7 @@ function render() {
   const content = document.getElementById('content');
   if (!matricola) { content.innerHTML = `<div class="card empty-state">Nessuna matricola indicata nell'URL.<br>Torna allo <a href="index.html">scanner</a>.</div>`; return; }
   const caldaia = getCaldaia(matricola);
-  const banner = BRAND !== 'baxi' ? `<div class="brand-banner">Caldaia di altro marchio — servizio multimarca</div>` : '';
+  const banner = '';
   if (!caldaia) {
     content.innerHTML = banner + `<div class="card wide"><span class="chip warn">Matricola non riconosciuta</span><h1 style="margin-top:12px">Codice <span class="matricola">${esc(matricola)}</span></h1><p class="lede">Non risulta nessuna caldaia con questo codice. Controlla di aver inquadrato il QR giusto o di aver digitato correttamente la matricola. Se l'etichetta è rovinata o non si legge, contatta il servizio assistenza:</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"><a class="btn btn-primary" style="flex:1" href="tel:${CONTATTO.tel}">Numero verde ${CONTATTO.tel}</a><a class="btn btn-secondary" style="flex:1" href="mailto:${CONTATTO.mail}">${CONTATTO.mail}</a></div><a class="btn btn-secondary btn-block" href="index.html">Torna allo scanner</a></div>`;
     return;
@@ -38,16 +36,35 @@ function prefsHtml(p) {
   if (p.alt && p.alt.length) parts.push('Alternative in caso di urgenza: ' + p.alt.map(esc).join(', '));
   return parts.length ? `<p class="count-hint">${parts.join('<br>')}</p>` : '';
 }
+const privHtml = id => `<div class="svc-grid" style="margin-top:14px"><label><input type="checkbox" id="${id}"><span>Ho letto l'<a href="#">informativa privacy</a> e acconsento al trattamento dei miei dati per gestire la richiesta *</span></label></div>`;
 const MAILMSG = `<p class="count-hint">✉ La mail è stata inviata a te e al centro assistenza (demo).</p>`;
 function mailHtml(m) {
   if (!m) return '';
   return `<div class="mailbox"><div class="mail-h"><strong>A:</strong> ${esc(m.a)}</div><div class="mail-h"><strong>Oggetto:</strong> ${esc(m.oggetto)}</div><hr>${m.righe.map(([k, t]) => `<p class="${k === 'avviso' ? 'mail-warn' : ''}">${esc(t)}</p>`).join('')}</div><p class="count-hint">✉ Email inviata al centro assistenza (demo).</p>`;
 }
+function segnalazioniAperteCard(c, cid) {
+  if (!c.centro_id || c.centro_id !== cid || c.stato === 'rottamata') return '';
+  const ap = segnalazioniAperte(c); if (!ap.length) return '';
+  const gar = inGaranzia(c);
+  return `<div class="card sg-open"><h2>Segnalazione guasto aperta</h2>` + ap.map(({ g, i }) => `<div class="plan"><div class="data-row"><strong>${esc(g.codice || '—')}</strong><span class="chip warn">${esc(g.stato)}</span></div><div class="count-hint" style="margin:0 0 8px">${formatData(g.data)}${g.descrizione ? '<br>' + esc(g.descrizione) : ''}${g.nome ? '<br>' + esc(g.nome) + ' · ' + esc(g.email || '') : ''}${g.contatto ? '<br>Tel. ' + esc(g.contatto) : ''}${g.diverso ? '<br><span class="mail-warn">Richiedente diverso dal proprietario</span>' : ''}</div>` +
+    (g.stato === 'inviata al centro' ? `<button class="btn btn-secondary btn-block" data-act="sg-presa" data-ix="${i}" style="margin-bottom:8px">Prendi in carico</button>` : '') +
+    (gar ? `<div class="alert info" style="margin:0 0 8px">Caldaia in garanzia: per chiudere serve la relazione di intervento (ricambi e codici SCMA).</div><button class="btn btn-primary btn-block" data-act="sg-relazione" data-ix="${i}">Chiudi con relazione di intervento</button>`
+      : `<div class="alert warn" style="margin:0 0 8px">Caldaia non coperta da garanzia: chiusura semplice.</div><button class="btn btn-primary btn-block" data-act="sg-semplice" data-ix="${i}">Chiusura semplice</button>`) + `</div>`).join('') + `</div>`;
+}
+function pianoAlertHtml(c) {
+  if (c.piano_attivo) return '';
+  return c.richiesta_piano ? '<div class="alert info"><strong>Piano di manutenzione richiesto dal cliente:</strong> in attesa di conferma.</div>' : '<div class="alert warn"><strong>Nessun piano di manutenzione attivo</strong> su questa matricola.</div>';
+}
 function interventoForm(c) {
-  return `<div class="card wide"><h2>Registra intervento</h2><div class="alert info" style="margin:0 0 4px"><div class="data-row"><span class="k">Modello</span><span class="v">${esc(c.tipo)}</span></div><div class="data-row"><span class="k">Matricola</span><span class="v">${esc(c.matricola)}</span></div><div class="data-row"><span class="k">Codice prodotto</span><span class="v">${esc(c.codice_prodotto || '—')}</span></div><div class="data-row"><span class="k">Cliente</span><span class="v">${esc(c.utente.nome)}</span></div></div>
-    <label for="intTipo">Tipo di intervento</label><select id="intTipo"><option value="Manutenzione ordinaria">Manutenzione ordinaria</option><option value="Controllo fumi">Controllo fumi</option><option value="Riparazione">Riparazione</option><option value="Sostituzione ricambi">Sostituzione ricambi</option><option value="Altro">Altro</option></select>
+  const gar = inGaranzia(c), rel = uCtx.rel != null ? (c.segnalazioni || [])[uCtx.rel] : null;
+  const lbl = { S: 'S — Symptom', C: 'C — Componenti', M: 'M — Mode', A: 'A — Action' };
+  const sel = k => `<label for="sc${k}">${lbl[k]}</label><select id="sc${k}"><option value="">— Scegli —</option>${SCMA[k].map(([v, t]) => `<option value="${v}">${v} — ${esc(t)}</option>`).join('')}</select>`;
+  return `<div class="card wide"><h2>${rel ? 'Relazione di intervento' : 'Registra intervento'}</h2>${rel ? `<div class="alert warn" style="margin:0 0 12px">Chiusura della segnalazione ${esc(rel.codice || '')} (${formatData(rel.data)})</div>` : ''}<div class="alert info" style="margin:0 0 4px"><div class="data-row"><span class="k">Modello</span><span class="v">${esc(c.tipo)}</span></div><div class="data-row"><span class="k">Matricola</span><span class="v">${esc(c.matricola)}</span></div><div class="data-row"><span class="k">Codice prodotto</span><span class="v">${esc(c.codice_prodotto || '—')}</span></div><div class="data-row"><span class="k">Cliente</span><span class="v">${esc(c.utente.nome)}</span></div></div>
+    <label for="intTipo">Tipo di intervento</label><select id="intTipo"><option value="Manutenzione ordinaria">Manutenzione ordinaria</option><option value="Controllo fumi">Controllo fumi</option><option value="Riparazione" ${rel ? 'selected' : ''}>Riparazione</option><option value="Sostituzione ricambi">Sostituzione ricambi</option><option value="Altro">Altro</option></select>
+    <div class="count-hint">Registra tutte le manutenzioni: se la manutenzione obbligatoria del primo anno non viene fatta, decade anche la garanzia convenzionale.</div>
     <label for="intData">Data intervento</label><input type="date" id="intData" value="${isoOff(0)}">
     <label for="intRicambi">Ricambi utilizzati</label><textarea id="intRicambi" rows="3"></textarea><div class="count-hint">Uno per riga. Esempio: 1 × Sonda NTC mandata</div>
+    ${gar ? `<h3>Codici SCMA (intervento in garanzia)</h3><div class="count-hint" style="margin-top:0">Elenchi dimostrativi, da sostituire con i codici SCMA ufficiali.</div>${['S', 'C', 'M', 'A'].map(sel).join('')}` : ''}
     <label for="intNote">Note</label><textarea id="intNote" rows="3"></textarea>
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-primary" style="flex:1" data-act="int-save">Salva intervento</button><button class="btn btn-secondary" style="flex:1" data-act="int-annulla">Annulla</button></div></div>`;
 }
@@ -120,9 +137,9 @@ function renderUtente(caldaia) {
     <a class="btn btn-primary btn-block" style="margin-bottom:12px" href="tel:${centro.telefono.replace(/\s/g, '')}">Chiama</a>
     <label for="gNome">Nome e cognome *</label><input type="text" id="gNome"><label for="gMail">Email *</label><input type="text" id="gMail">
     <label for="gDesc">Descrizione</label><input type="text" id="gDesc"><label for="gTel">Telefono per essere richiamato</label><input type="text" id="gTel">
-    <button class="btn btn-primary btn-block" data-act="invia-guasto" style="margin-top:14px">Invia segnalazione</button>${back}</div>`;
+    ${privHtml('gPriv')}<button class="btn btn-primary btn-block" data-act="invia-guasto" style="margin-top:14px">Invia segnalazione</button>${back}</div>`;
   if (uView === 'guasto-ok') return head + `<div class="card"><span class="chip ok">Segnalazione inviata</span><p class="lede" style="margin-top:12px">${centro.nome} è stato avvisato.</p>${mailHtml(uCtx.mail)}${back}</div>`;
-  if (uView === 'scrivi') { const s = uCtx.sc; return head + (s.mail ? `<div class="card"><span class="chip ok">Richiesta inviata</span><p class="lede" style="margin:12px 0 0">${centro.nome} è stato avvisato.</p>${mailHtml(s.mail)}${back}</div>` : `<div class="card wide"><h2>Scrivi al centro assistenza</h2><p class="lede">Oggetto: <strong>${esc(s.oggetto)}</strong></p><label for="sNome">Nome e cognome *</label><input type="text" id="sNome"><label for="sMail">Email *</label><input type="text" id="sMail"><label for="sTesto">Richiesta *</label><textarea id="sTesto" rows="4"></textarea><button class="btn btn-primary btn-block" data-act="scrivi-invia" style="margin-top:14px">Invia</button>${back}</div>`); }
+  if (uView === 'scrivi') { const s = uCtx.sc; return head + (s.mail ? `<div class="card"><span class="chip ok">Richiesta inviata</span><p class="lede" style="margin:12px 0 0">${centro.nome} è stato avvisato.</p>${mailHtml(s.mail)}${back}</div>` : `<div class="card wide"><h2>Scrivi al centro assistenza</h2><p class="lede">Oggetto: <strong>${esc(s.oggetto)}</strong></p><label for="sNome">Nome e cognome *</label><input type="text" id="sNome"><label for="sMail">Email *</label><input type="text" id="sMail"><label for="sTesto">Richiesta *</label><textarea id="sTesto" rows="4"></textarea>${privHtml('sPriv')}<button class="btn btn-primary btn-block" data-act="scrivi-invia" style="margin-top:14px">Invia</button>${back}</div>`); }
   if (uView === 'quiz') return head + `<div class="card wide"><h2>La tua assistenza ideale</h2>
     <label>La manutenzione ordinaria la preferisci…</label><div class="svc-grid"><label><input type="radio" name="qMan" value="ufficio" checked><span>In orari d'ufficio</span></label><label><input type="radio" name="qMan" value="libera"><span>All'ora che vuoi tu</span></label></div>
     <label>Il tuo giorno e orario ideale (se scegli l'orario libero)</label><div class="field-row"><div><select id="qGiorno"><option value="Indifferente">Indifferente</option><option value="Lunedì">Lunedì</option><option value="Martedì">Martedì</option><option value="Mercoledì">Mercoledì</option><option value="Giovedì">Giovedì</option><option value="Venerdì">Venerdì</option><option value="Sabato">Sabato</option></select></div><div><select id="qFascia"><option value="Indifferente">Indifferente</option><option value="Mattina (8-12)">Mattina (8-12)</option><option value="Pomeriggio (14-18)">Pomeriggio (14-18)</option><option value="Sera (18-20)">Sera (18-20)</option></select></div></div>
@@ -159,10 +176,10 @@ function handleAct(act, b) {
   const val = id => (document.getElementById(id) || {}).value || '';
   const chk = n => { const x = document.querySelector(`input[name=${n}]:checked`); return x ? x.value : ''; };
   const A = uCtx.code && ALBERI[uCtx.code];
-  const OPS = ['est-pre', 'est-ok', 'est-no', 'est-reg', 'conferma-piano', 'rifiuta-piano', 'rottama-open', 'rottama-conferma', 'prop-open', 'prop-conferma', 'int-open', 'int-save'];
+  const OPS = ['est-pre', 'est-ok', 'est-no', 'est-attiva', 'conferma-piano', 'rifiuta-piano', 'rottama-open', 'rottama-conferma', 'prop-open', 'prop-conferma', 'int-open', 'int-save', 'sg-presa', 'sg-semplice', 'sg-relazione'];
   if (OPS.includes(act) && mode === 'tecnico') { const cc = getCaldaia(matricola); if (cc && cc.cliente_confermato === false) { alert('Conferma prima i dati del cliente: finché non sono confermati le altre operazioni sono bloccate.'); return; } }
   if (act === 'info') { const x = document.getElementById('infoBox'); x.style.display = x.style.display === 'none' ? 'block' : 'none'; return; }
-  if (act === 'home') { uView = 'home'; uCtx.al = null; uCtx.sc = null; uCtx.mail = null; }
+  if (act === 'home') { uView = 'home'; uCtx.al = null; uCtx.sc = null; uCtx.mail = null; uCtx.rel = null; }
   else if (act === 'al-risolto') { aggiungiSegnalazione(matricola, { codice: uCtx.al.code, stato: 'risolta autonomamente' }); uCtx.al = null; uView = 'home'; }
   else if (act === 'al-persiste') { uCtx.code = uCtx.al.code; uView = 'invia-guasto'; }
   else if (act === 'avvio') uView = 'avvio-centri';
@@ -179,12 +196,17 @@ function handleAct(act, b) {
   else if (act === 'est-rich') richiediEstensione(matricola, b.dataset.tipo);
   else if (act === 'est-pre') preApprovaEstensione(matricola, b.dataset.tipo);
   else if (act === 'est-ok' || act === 'est-no') { if (!risolviEstensione(matricola, b.dataset.tipo, act === 'est-ok')) { alert('Solo il master può approvare o rifiutare un contratto di estensione.'); return; } }
-  else if (act === 'est-reg') {
-    if (currentTecnico().ruolo !== 'master') { alert('La registrazione dei contratti è riservata al master.'); return; }
-    if (!val('eFine')) { alert('Indica la data di fine del contratto.'); return; }
-    const tipo = val('eTipo'); aggiungiEstensione(matricola, { tipo, nome: tipo === 'produttore' ? ESTENSIONE_BAXI.nome : ((getCentro(currentTecnico().centro_id).estensione || {}).nome || 'Estensione del centro'), inizio: isoOff(0), fine: val('eFine') });
+  else if (act === 'est-attiva') {
+    const tipo = val('eTipo');
+    if (tipo === 'produttore') { if (!confirm("L'estensione Baxi Più 10 è a pagamento. Confermi l'attivazione?")) return; attivaEstensione(matricola, 'produttore', BAXI_PIU10.nome, BAXI_PIU10.mesi); }
+    else { const es = getCentro(currentTecnico().centro_id).estensione || {}; attivaEstensione(matricola, 'centro', es.nome || 'Estensione del centro', es.mesi || 24); }
+    flash = 'Estensione attivata.';
   }
-  else if (act === 'conferma-piano') decidiPiano(matricola, true);
+  else if (act === 'conferma-piano') {
+    const p10 = document.getElementById('piu10'), vuole = !!(p10 && p10.checked);
+    if (vuole && !confirm("L'estensione Baxi Più 10 è a pagamento. Confermi l'attivazione?")) return;
+    decidiPiano(matricola, true); if (vuole) attivaEstensione(matricola, 'produttore', BAXI_PIU10.nome, BAXI_PIU10.mesi);
+  }
   else if (act === 'rifiuta-piano') decidiPiano(matricola, false);
   else if (act === 'guasto') uView = 'guasto';
   else if (act === 'codice') { uCtx.code = b.dataset.code; uCtx.node = ALBERI[uCtx.code].start; uView = 'albero'; }
@@ -194,6 +216,7 @@ function handleAct(act, b) {
   else if (act === 'invia-guasto') {
     if (!nomeValido(val('gNome'))) { alert('Inserisci nome e cognome.'); return; }
     if (!emailValida(val('gMail'))) { alert('Inserisci un indirizzo email valido.'); return; }
+    if (!document.getElementById('gPriv').checked) { alert('Per inviare la richiesta devi acconsentire al trattamento dei dati.'); return; }
     uCtx.mail = inviaRichiesta(matricola, { tipo: 'guasto', codice: uCtx.code, oggetto: `Segnalazione guasto ${uCtx.code} — matricola ${matricola}`, nome: val('gNome').trim(), email: val('gMail').trim(), testo: val('gDesc').trim(), telefono: val('gTel').trim() });
     uView = 'guasto-ok';
   }
@@ -202,12 +225,25 @@ function handleAct(act, b) {
     if (!nomeValido(val('sNome'))) { alert('Inserisci nome e cognome.'); return; }
     if (!emailValida(val('sMail'))) { alert('Inserisci un indirizzo email valido.'); return; }
     if (!val('sTesto').trim()) { alert('Scrivi la tua richiesta.'); return; }
+    if (!document.getElementById('sPriv').checked) { alert('Per inviare la richiesta devi acconsentire al trattamento dei dati.'); return; }
     uCtx.sc.mail = inviaRichiesta(matricola, { tipo: 'richiesta', oggetto: uCtx.sc.oggetto, nome: val('sNome').trim(), email: val('sMail').trim(), testo: val('sTesto').trim() });
   }
   else if (act === 'conferma-cliente') { confermaCliente(matricola); flash = 'Dati cliente confermati.'; }
-  else if (act === 'int-open') tView = 'intervento';
-  else if (act === 'int-annulla') tView = 'home';
-  else if (act === 'int-save') { aggiungiIntervento(matricola, { data: val('intData') || isoOff(0), tipo: val('intTipo'), tecnico: currentTecnico().nome, ricambi: val('intRicambi').trim(), note: val('intNote').trim() }); flash = 'Intervento registrato nello storico della caldaia.'; tView = 'home'; }
+  else if (act === 'int-open') { uCtx.rel = null; tView = 'intervento'; }
+  else if (act === 'int-annulla') { uCtx.rel = null; tView = 'home'; }
+  else if (act === 'sg-presa') aggiornaSegnalazione(matricola, +b.dataset.ix, 'in carico');
+  else if (act === 'sg-semplice') { aggiornaSegnalazione(matricola, +b.dataset.ix, 'chiusa', 'Chiusura semplice'); flash = 'Segnalazione chiusa.'; }
+  else if (act === 'sg-relazione') { uCtx.rel = +b.dataset.ix; tView = 'intervento'; }
+  else if (act === 'int-save') {
+    const cc = getCaldaia(matricola), gar = inGaranzia(cc), tipo = val('intTipo'), ric = val('intRicambi').trim();
+    const scma = gar ? { S: val('scS'), C: val('scC'), M: val('scM'), A: val('scA') } : null;
+    if (tipo === 'Sostituzione ricambi' && !ric) { alert('Indica i ricambi utilizzati.'); return; }
+    if (gar && (tipo === 'Riparazione' || tipo === 'Sostituzione ricambi') && !(scma.S && scma.C && scma.M && scma.A)) { alert('Per un intervento in garanzia seleziona i quattro codici SCMA.'); return; }
+    aggiungiIntervento(matricola, { data: val('intData') || isoOff(0), tipo, tecnico: currentTecnico().nome, ricambi: ric, note: val('intNote').trim(), in_garanzia: gar, scma });
+    if (uCtx.rel != null) { aggiornaSegnalazione(matricola, uCtx.rel, 'chiusa', 'Relazione di intervento'); uCtx.rel = null; flash = 'Intervento registrato e segnalazione chiusa.'; }
+    else flash = 'Intervento registrato nello storico della caldaia.';
+    tView = 'home';
+  }
   else if (act === 'prop-open') tView = 'proprietario';
   else if (act === 'prop-annulla') tView = 'home';
   else if (act === 'prop-conferma') {
@@ -251,6 +287,7 @@ function bozzeHtml(centroId) {
 }
 function primaAccensioneForm(centro, centroLoggato) {
   const r = richiestaPerMatricola(matricola), rqA = (r && r.centro_id === centroLoggato && r.stato === 'accettata') ? r : {}, c0 = getCaldaia(matricola) || {};
+  const ro = centro.tipo === 'CAT' ? '' : ' readonly';
   return `<div class="card wide"><h2>Prima accensione</h2><p class="lede">Questa matricola non risulta ancora in gestione. Compila i dati per prenderla in carico con ${centro.nome}.${rqA.nome ? ' Dati del cliente precompilati dalla sua richiesta.' : ''}</p>
     <h3>Cliente</h3>
     <label for="fNome">Nome cliente</label><input type="text" id="fNome" value="${esc(rqA.nome)}">
@@ -261,10 +298,10 @@ function primaAccensioneForm(centro, centroLoggato) {
     <label for="fCodP">Codice prodotto</label><input type="text" id="fCodP" value="${esc(getParam('cp') || c0.codice_prodotto || rqA.codice_prodotto)}">
     <div class="field-row"><div><label for="fInstall">Data installazione</label><input type="date" id="fInstall"></div><div><label for="fAvvio">Data avviamento</label><input type="date" id="fAvvio"></div></div>
     <h3>Installatore</h3>
-    <label for="iSel">Scegli dalla tua lista</label><select id="iSel"><option value="">— Nuovo installatore —</option>${installatoriDelCentro(centroLoggato).map(i => `<option value="${i.id}">${esc(i.referente)} — ${esc(i.ragione)}</option>`).join('')}</select>
-    <label for="iRag">Ragione sociale</label><input type="text" id="iRag">
-    <div class="field-row"><div><label for="iRef">Referente</label><input type="text" id="iRef"></div><div><label for="iPiva">Partita IVA</label><input type="text" id="iPiva"></div></div>
-    <div class="field-row"><div><label for="iTel">Telefono</label><input type="text" id="iTel"></div><div><label for="iMail">Email</label><input type="text" id="iMail"></div></div>
+    <label for="iSel">Scegli dalla tua lista</label><select id="iSel">${centro.tipo === 'CAT' ? '<option value="">— Nuovo installatore —</option>' : '<option value="">— Scegli l\'installatore —</option>'}${installatoriDelCentro(centroLoggato).map(i => `<option value="${i.id}">${esc(i.referente)} — ${esc(i.ragione)}</option>`).join('')}</select>${centro.tipo === 'CAT' ? '' : '<div class="count-hint">Per questo tipo di centro gli installatori sono quelli collegati da Baxi: non si possono aggiungere.</div>'}
+    <label for="iRag">Ragione sociale</label><input type="text" id="iRag"${ro}>
+    <div class="field-row"><div><label for="iRef">Referente</label><input type="text" id="iRef"${ro}></div><div><label for="iPiva">Partita IVA</label><input type="text" id="iPiva"${ro}></div></div>
+    <div class="field-row"><div><label for="iTel">Telefono</label><input type="text" id="iTel"${ro}></div><div><label for="iMail">Email</label><input type="text" id="iMail"${ro}></div></div>
     <h3>Conformità</h3>
     <div class="svc-grid"><label><input type="checkbox" id="cConf"><span>Dichiaro che l'impianto è stato realizzato in conformità alla normativa vigente (dichiarazione di conformità, D.M. 37/08) *</span></label></div>
     <h3>Foto</h3>
@@ -282,12 +319,13 @@ function estensioniTecnicoHtml(c, master) {
         ? `<div style="display:flex;gap:10px;margin-top:8px"><button class="btn btn-primary" style="flex:1" data-act="est-ok" data-tipo="${tipo}">Approva definitivamente</button><button class="btn btn-secondary" style="flex:1" data-act="est-no" data-tipo="${tipo}">Rifiuta</button></div><div class="count-hint">I contratti si firmano fuori dal portale: l'approvazione definitiva spetta al master.</div>`
         : (rq.stato === 'richiesta' ? `<div style="margin-top:8px"><button class="btn btn-secondary btn-block" data-act="est-pre" data-tipo="${tipo}">Pre-approva</button></div><div class="count-hint">L'approvazione definitiva spetta al master.</div>` : `<div class="count-hint">In attesa dell'approvazione definitiva del master.</div>`)) + `</div>` : ''); };
   return `<div class="card"><h2>Contratti di estensione</h2>${sez('produttore', 'Estensione del produttore (Baxi)')}${sez('centro', 'Estensione del centro (fuori garanzia produttore)')}
-    ${master ? `<h3>Registra un contratto</h3><div class="field-row"><div><select id="eTipo"><option value="produttore">Produttore (Baxi)</option><option value="centro">Centro assistenza</option></select></div><div><input type="date" id="eFine"></div></div>
-    <button class="btn btn-secondary btn-block" data-act="est-reg" style="margin-top:10px">Registra</button>` : '<p class="count-hint">La registrazione dei contratti è riservata al master.</p>'}</div>`;
+    <h3>Attiva un'estensione</h3><select id="eTipo"><option value="produttore">Baxi Più 10 (a pagamento)</option><option value="centro">Estensione del centro</option></select>
+    <button class="btn btn-secondary btn-block" data-act="est-attiva" style="margin-top:10px">Attiva estensione</button><div class="count-hint">L'attivazione non richiede l'approvazione del master.</div></div>`;
 }
 function renderTecnico(caldaia) {
   const tecnico = currentTecnico(), centroLoggato = tecnico.centro_id, centro = getCentro(centroLoggato);
   let html = `<div class="card"><h1>Caldaia <span class="matricola">${esc(matricola)}</span></h1><p class="lede" style="margin:6px 0 0">Accesso come <strong>${tecnico.nome}</strong> — ${centro.nome}</p><div class="svc-grid" style="margin-top:10px"><label><input type="checkbox" id="simOffline" ${sessionStorage.getItem('caldaia_sim_offline') === '1' ? 'checked' : ''}><span>Simula assenza di rete (demo bozze offline)</span></label></div></div>`;
+  html += segnalazioniAperteCard(caldaia, centroLoggato);
   if (flash) { html += `<div class="card"><span class="chip ok">Fatto</span><p style="margin:10px 0 0;line-height:1.5">${flash}</p></div>`; flash = ''; }
   if (tecnico.ruolo === 'master') html += `<div class="card"><h2>Area master</h2><a class="btn btn-secondary btn-block" href="configuratore.html">Configuratore, richieste e team →</a></div>`;
   html += bozzeHtml(centroLoggato);
@@ -295,7 +333,7 @@ function renderTecnico(caldaia) {
   if (!caldaia.centro_id) return html + (getBozze().some(b => b.matricola === matricola) ? `<div class="card"><p class="lede" style="margin:0">Per questa matricola c'è già una prima accensione firmata in bozza: inviala dall'elenco qui sopra.</p></div>` : primaAccensioneForm(centro, centroLoggato));
   if (caldaia.centro_id !== centroLoggato) return html + `<div class="card empty-state">Questa caldaia è già in gestione da un altro centro assistenza.<br>Dati cliente non visibili.</div>`;
   const pa0 = caldaia.prima_accensione, conf = caldaia.cliente_confermato !== false;
-  html += semaforoHtml(caldaia) + `<div class="card"><h2>Dati installazione</h2>
+  html += semaforoHtml(caldaia) + pianoAlertHtml(caldaia) + `<div class="card"><h2>Dati installazione</h2>
     <div class="data-row"><span class="k">Cliente</span><span class="v">${esc(caldaia.utente.nome)}</span></div>
     <div class="data-row"><span class="k">Indirizzo</span><span class="v">${esc(caldaia.utente.posizione)}</span></div>
     <div class="data-row"><span class="k">Email</span><span class="v">${esc(caldaia.utente.email || '—')}</span></div>
@@ -306,10 +344,10 @@ function renderTecnico(caldaia) {
     ${pa0 && pa0.installatore ? `<div class="data-row"><span class="k">Installatore</span><span class="v">${esc(pa0.installatore.ragione)}</span></div>` : ''}${conf ? '<p style="margin:12px 0 0"><span class="chip ok">Dati cliente confermati</span></p>' : '<div class="alert warn"><strong>Dati cliente da confermare.</strong> Finché non vengono confermati le altre operazioni sono bloccate.<button class="btn btn-primary btn-block" data-act="conferma-cliente" style="margin-top:10px">Conferma dati cliente</button></div>'}</div>`;
   if (!conf) return html;
   html += scadenzeHtml(caldaia) + estensioniTecnicoHtml(caldaia, tecnico.ruolo === 'master');
-  html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi ? '<br><small>Ricambi: ' + esc(i.ricambi).replace(/\n/g, ', ') + '</small>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
+  html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi ? '<br><small>Ricambi: ' + esc(i.ricambi).replace(/\n/g, ', ') + '</small>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}${i.scma ? '<br><small>SCMA: ' + esc([i.scma.S, i.scma.C, i.scma.M, i.scma.A].join(' · ')) + '</small>' : ''}${i.in_garanzia ? ' <span class="chip ok">In garanzia</span>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
   const piani = centro.piani || [], rq = caldaia.richiesta_piano, pa = piani.find(p => p.id === caldaia.piano_attivo), pr = rq && piani.find(p => p.id === rq.piano_id);
   html += `<div class="card"><h2>Piano di manutenzione</h2>` + (pa ? `<span class="chip ok">${esc(pa.nome)} attivo</span><ul class="plain">${descrPiano(pa).map(x => `<li>${x}</li>`).join('')}</ul>`
-    : pr ? `<span class="chip warn">Richiesta "${esc(pr.nome)}" del ${formatData(rq.data)}</span>${prefsHtml(rq.prefs)}<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" style="flex:1" data-act="conferma-piano">Conferma attivazione</button><button class="btn btn-secondary" style="flex:1" data-act="rifiuta-piano">Rifiuta</button></div>`
+    : pr ? `<span class="chip warn">Richiesta "${esc(pr.nome)}" del ${formatData(rq.data)}</span>${prefsHtml(rq.prefs)}${(caldaia.estensioni || []).some(e => e.nome === BAXI_PIU10.nome) ? '' : '<div class="svc-grid" style="margin-top:12px"><label><input type="checkbox" id="piu10"><span>Attiva anche l\'estensione Baxi Più 10 (a pagamento)</span></label></div>'}<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" style="flex:1" data-act="conferma-piano">Conferma attivazione</button><button class="btn btn-secondary" style="flex:1" data-act="rifiuta-piano">Rifiuta</button></div>`
     : `<p class="lede" style="margin:0">Nessun piano attivo né richieste in attesa.</p>`) + `</div>`;
   const seg = (caldaia.segnalazioni || []).slice().reverse();
   html += `<div class="card"><h2>Segnalazioni guasto</h2>` + (seg.length ? seg.map(g => `<div class="intervento"><span>${esc(g.codice)} — ${esc(g.stato)}${g.descrizione ? '<br><small>' + esc(g.descrizione) + '</small>' : ''}${g.contatto ? '<br><small>Tel. ' + esc(g.contatto) + '</small>' : ''}${g.nome ? '<br><small>' + esc(g.nome) + ' · ' + esc(g.email || '') + '</small>' : ''}${g.diverso ? '<br><small class="mail-warn">Richiedente diverso dal proprietario</small>' : ''}</span><span class="data">${formatData(g.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna segnalazione.</div>`) + `</div>`;
@@ -369,6 +407,7 @@ function attachHandlers(caldaia) {
     const centroLoggato = currentTecnico().centro_id, r = richiestaPerMatricola(matricola);
     const rqA = (r && r.centro_id === centroLoggato && r.stato === 'accettata') ? r : {};
     if (!v('fNome') || !v('fPosizione') || !v('fTipo') || !v('fInstall') || !v('fAvvio')) { alert('Compila i dati del cliente e dell\'impianto.'); return; }
+    if (getCentro(currentTecnico().centro_id).tipo !== 'CAT' && !el('iSel').value) { alert('Scegli l\'installatore dalla lista.'); return; }
     if (!v('fCodP')) { alert('Indica il codice prodotto della caldaia.'); return; }
     if (!emailValida(v('fMail'))) { alert('Inserisci un indirizzo email valido del cliente: gli verrà inviato il certificato.'); return; }
     if (!v('iRag') || !v('iRef') || !v('iTel') || !v('iPiva')) { alert('Compila i dati dell\'installatore (ragione sociale, referente, telefono, partita IVA).'); return; }

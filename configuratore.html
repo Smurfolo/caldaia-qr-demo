@@ -96,23 +96,42 @@ function drawAudit() {
   const l = (getDb().audit || []).filter(a => a.centro_id === centroId).slice(-40).reverse();
   audit.innerHTML = `<div class="card"><h2>Storico modifiche</h2><p class="count-hint" style="margin-top:0">Visibile solo ai master.</p>` + (l.length ? l.map(a => `<div class="intervento"><span><strong>${esc(a.azione)}</strong>${a.dettaglio ? '<br><small>' + esc(a.dettaglio) + '</small>' : ''}${a.matricola ? '<br><small>' + esc(a.matricola) + '</small>' : ''}<br><small>${esc(a.chi)}</small></span><span class="data">${new Date(a.t).toLocaleString(window.LANG === 'en' ? 'en-GB' : 'it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna modifica registrata.</div>`) + `</div>`;
 }
+let chiudi = null;
 function drawSegn() {
   const rows = [];
   Object.values(getDb().caldaie).filter(c => c.centro_id === centroId).forEach(c => (c.segnalazioni || []).forEach((g, i) => { if (g.stato !== 'risolta autonomamente') rows.push({ c, g, i }); }));
   rows.sort((a, b) => (b.g.data || '').localeCompare(a.g.data || ''));
   const cls = { 'inviata al centro': 'warn', 'in carico': 'warn', 'chiusa': 'ok' };
-  segn.innerHTML = `<div class="card"><h2>Segnalazioni guasto</h2>` + (rows.length ? rows.map(({ c, g, i }) => `<div class="plan"><div class="data-row"><span><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a> — ${esc(g.codice || '—')}</span><span class="chip ${cls[g.stato] || 'warn'}">${esc(g.stato)}</span></div><div class="count-hint" style="margin:0 0 8px">${formatData(g.data)}${g.descrizione ? '<br>' + esc(g.descrizione) : ''}${g.nome ? '<br>' + esc(g.nome) + ' · ' + esc(g.email || '') : ''}${g.contatto ? '<br>Tel. ' + esc(g.contatto) : ''}${g.diverso ? '<br><span class="mail-warn">Richiedente diverso dal proprietario</span>' : ''}</div>` + (g.stato === 'inviata al centro' ? `<button class="btn btn-primary btn-block" data-sg="in carico" data-m="${esc(c.matricola)}" data-ix="${i}">Prendi in carico</button>` : g.stato === 'in carico' ? `<button class="btn btn-secondary btn-block" data-sg="chiusa" data-m="${esc(c.matricola)}" data-ix="${i}">Chiudi segnalazione</button>` : '') + `</div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna segnalazione.</div>`) + `</div>`;
+  segn.innerHTML = `<div class="card"><h2>Segnalazioni guasto</h2>` + (rows.length ? rows.map(({ c, g, i }) => {
+    const here = chiudi && chiudi.m === c.matricola && chiudi.i === i, at = `data-m="${esc(c.matricola)}" data-ix="${i}"`;
+    const info = `<div class="plan"><div class="data-row"><span><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a> — ${esc(g.codice || '—')}</span><span class="chip ${cls[g.stato] || 'warn'}">${esc(g.stato)}</span></div><div class="count-hint" style="margin:0 0 8px">${formatData(g.data)}${g.descrizione ? '<br>' + esc(g.descrizione) : ''}${g.nome ? '<br>' + esc(g.nome) + ' · ' + esc(g.email || '') : ''}${g.contatto ? '<br>Tel. ' + esc(g.contatto) : ''}${g.diverso ? '<br><span class="mail-warn">Richiedente diverso dal proprietario</span>' : ''}</div>`;
+    if (here) return info + `<label for="motivoSel">Motivo della chiusura</label><select id="motivoSel">${MOTIVI_CHIUSURA.map(x => `<option value="${x}">${x}</option>`).join('')}</select><label for="motivoNote">Note</label><input type="text" id="motivoNote"><div class="count-hint">Il motivo viene registrato nello storico e non è mostrato al cliente.</div><div style="display:flex;gap:10px;margin-top:10px"><button class="btn btn-primary" style="flex:1" data-sgc="ok">Conferma chiusura</button><button class="btn btn-secondary" style="flex:1" data-sgc="no">Annulla</button></div></div>`;
+    if (g.stato === 'chiusa') return info + '</div>';
+    return info + (g.stato === 'inviata al centro' ? `<button class="btn btn-secondary btn-block" style="margin-bottom:8px" data-sg="in carico" ${at}>Prendi in carico</button>` : '') + `<button class="btn btn-primary btn-block" data-sg="apri" ${at}>Chiudi segnalazione</button></div>`;
+  }).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna segnalazione.</div>`) + `</div>`;
 }
-segn.addEventListener('click', e => { const b = e.target.closest('[data-sg]'); if (!b) return; aggiornaSegnalazione(b.dataset.m, +b.dataset.ix, b.dataset.sg); drawSegn(); drawStats(); drawAudit(); });
+segn.addEventListener('click', e => {
+  const b = e.target.closest('[data-sg],[data-sgc]'); if (!b) return;
+  if (b.dataset.sg === 'in carico') aggiornaSegnalazione(b.dataset.m, +b.dataset.ix, 'in carico');
+  else if (b.dataset.sg === 'apri') chiudi = { m: b.dataset.m, i: +b.dataset.ix };
+  else if (b.dataset.sgc === 'no') chiudi = null;
+  else if (b.dataset.sgc === 'ok') {
+    const s = document.getElementById('motivoSel').value, nt = document.getElementById('motivoNote').value.trim();
+    if (s === 'Altro' && !nt) { alert('Indica il motivo della chiusura.'); return; }
+    aggiornaSegnalazione(chiudi.m, chiudi.i, 'chiusa', s === 'Altro' ? 'Altro: ' + nt : (nt ? s + ' — ' + nt : s)); chiudi = null;
+  }
+  drawSegn(); drawStats(); drawAudit();
+});
 function drawInst() {
-  const l = installatoriDelCentro(centroId);
-  inst.innerHTML = `<div class="card"><h2>I tuoi installatori</h2>` + (l.length ? l.map(i => `<div class="data-row"><span>${esc(i.ragione)}<br><small>${esc(i.referente)} · ${esc(i.telefono)}</small></span><span class="v">${esc(i.piva)}</span></div>`).join('') : '<p class="count-hint">Nessun installatore.</p>') +
-    `<h3>Aggiungi un installatore</h3><label for="nsRag">Ragione sociale</label><input type="text" id="nsRag"><div class="field-row"><div><label for="nsRef">Referente</label><input type="text" id="nsRef"></div><div><label for="nsPiva">Partita IVA</label><input type="text" id="nsPiva"></div></div><div class="field-row"><div><label for="nsTel">Telefono</label><input type="text" id="nsTel"></div><div><label for="nsMail">Email</label><input type="text" id="nsMail"></div></div><button class="btn btn-secondary btn-block" id="addInst" style="margin-top:12px">Aggiungi installatore</button><div class="count-hint">Potrai sceglierlo nella prima accensione e nella rottamazione.</div></div>`;
+  const cen = getCentro(centroId), l = installatoriDelCentro(centroId), cat = cen.tipo === 'CAT';
+  inst.innerHTML = `<div class="card"><h2>I tuoi installatori</h2><p style="margin:0 0 10px"><span class="chip ok">${esc(cen.tipo || 'CAT')}</span></p>` + (l.length ? l.map(i => `<div class="data-row"><span>${esc(i.ragione)}<br><small>${esc(i.referente)} · ${esc(i.telefono)}</small></span><span class="v">${esc(i.piva)}</span></div>`).join('') : '<p class="count-hint">Nessun installatore.</p>') +
+    (cat ? `<h3>Aggiungi un installatore</h3><label for="nsRag">Ragione sociale</label><input type="text" id="nsRag"><div class="field-row"><div><label for="nsRef">Referente</label><input type="text" id="nsRef"></div><div><label for="nsPiva">Partita IVA</label><input type="text" id="nsPiva"></div></div><div class="field-row"><div><label for="nsTel">Telefono</label><input type="text" id="nsTel"></div><div><label for="nsMail">Email</label><input type="text" id="nsMail"></div></div><button class="btn btn-secondary btn-block" id="addInst" style="margin-top:12px">Aggiungi installatore</button><div class="count-hint">Potrai sceglierlo nella prima accensione e nella rottamazione.</div>`
+      : `<div class="count-hint">${cen.tipo === 'Appalto' ? 'Come appalto commerciale puoi avere come installatore solo te stesso.' : 'Gli installatori sono quelli collegati da Baxi: non si possono aggiungere.'}</div>`) + `</div>`;
 }
 inst.addEventListener('click', e => {
   if (e.target.id !== 'addInst') return; const g = id => document.getElementById(id).value.trim();
   if (!g('nsRag') || !g('nsRef') || !g('nsPiva') || !g('nsTel')) { alert('Compila ragione sociale, referente, partita IVA e telefono.'); return; }
-  aggiungiInstallatore(centroId, { ragione: g('nsRag'), referente: g('nsRef'), piva: g('nsPiva'), telefono: g('nsTel'), email: g('nsMail') }); drawInst(); drawAudit();
+  if (aggiungiInstallatore(centroId, { ragione: g('nsRag'), referente: g('nsRef'), piva: g('nsPiva'), telefono: g('nsTel'), email: g('nsMail') })) { drawInst(); drawAudit(); }
 });
 function drawTeam() {
   const d = getDb(), me = who.value, mem = d.tecnici.filter(t => t.centro_id === centroId);

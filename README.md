@@ -19,7 +19,11 @@ Demo statica, nessun backend: tutti i dati vivono in `localStorage`, seedati al 
 
 ## QR code reali
 
-Ogni QR dovrebbe incapsulare l'URL completo, non solo la matricola
+Ogni QR dovrebbe incapsulare l'URL completo, non solo la matricola:
+
+```
+https://<utente>.github.io/<repo>/caldaia.html?id=CH-2024-0091
+```
 
 Così basta inquadrarlo con la fotocamera di qualsiasi telefono (senza passare dalla pagina scanner) per arrivare direttamente alla scheda. La pagina scanner (`index.html`) serve soprattutto in fase di test/demo o per un uso interno da centralino.
 
@@ -108,3 +112,24 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
 - **Pagina installatore:** tolti semafori e scadenze; restano le installazioni (modello, matricola, da quale centro è stata accesa e quando) e i centri contattabili.
 - **Luna Team:** punti, livello (Bronzo / Argento / Oro / Platino), progresso verso il livello successivo, ultimi movimenti e collegamento a https://www.lunateam.it. I punti sono **dimostrativi**: i valori iniziali sono finti e ogni prima accensione fatta da un centro aggiunge 50 punti all'installatore per far vedere l'effetto. I punti reali dovranno arrivare dal programma fedeltà (soglie dei livelli in `installatore.html`, `LIV`).
 - Chiave localStorage `v9`: i dati demo precedenti vengono azzerati.
+
+## Novità v11 (versione finale della demo) / What's new in v11 (final demo version)
+
+- **Altri marchi rimossi:** niente più pagina "altro marchio", selettore marchio nelle etichette, tema alternativo e matricola demo dedicata.
+- **Privacy** (consenso obbligatorio) nei form "Scrivi" e "Segnala un guasto" del cliente.
+- **Segnalazione guasto aperta in cima** alla scheda del tecnico. Caldaia in garanzia: si chiude con la *relazione di intervento* (ricambi + codici SCMA). Non coperta: *chiusura semplice*. Il master chiude dalla lista indicando un **motivo** (registrato nello storico, mai mostrato al cliente).
+- **Codici SCMA** = Symptom, Componenti, Mode, Action: gli elenchi in `app.js` (`SCMA`) sono **dimostrativi**, da sostituire con quelli ufficiali.
+- **Manutenzioni:** contano solo gli interventi di tipo "Manutenzione ordinaria". Se la manutenzione obbligatoria del primo anno non viene registrata **decade anche la garanzia convenzionale** (semaforo rosso; avviso in scadenza). Demo: `CH-2025-0777`.
+- **Estensioni:** il tecnico attiva direttamente l'estensione (senza ok del master). Accettando un piano di manutenzione tecnico e master possono attivare anche **Baxi Più 10** (popup: è a pagamento). Durata e regole (`BAXI_PIU10`, `GARANZIA_CONV_MESI`) sono segnaposto.
+- **Alert** subito sotto il semaforo se sulla matricola non c'è un piano di manutenzione attivo.
+- **Tre tipi di centro** (`tipo` in `app.js`): *CAT* (aggiunge installatori e prende in gestione le caldaie come prima), *Appalto* (l'unico installatore è il centro stesso), *Centro Servizi* (solo installatori collegati da Baxi, nessuna aggiunta). Accessi demo: Luca Rossi / Marco Neri (CAT), Elena Verdi (Appalto), Anna Bianchi (Centro Servizi).
+- **Installatori:** Luna Team e liberi vedono prima i loro CAT collegati e possono cercarne altri per CAP; quelli collegati a un appalto o a un Centro Servizi inviano richieste solo ai centri collegati. Demo: Paolo Bianchi (Luna Team), Carlo Neri (libero), Sara Verdi (Centro Servizi).
+- Chiave localStorage `v10`: i dati demo precedenti vengono azzerati.
+
+## Per passare alla versione reale
+
+1. **Dati e accessi:** sostituire le funzioni in `app.js` con chiamate a Microsoft Dynamics; login aziendale al posto della scelta persona; tutti i controlli di ruolo e tipo di centro vanno applicati **lato server**.
+2. **Regole di business da confermare:** durata delle garanzie e di Baxi Più 10, regola del primo anno, elenchi SCMA ufficiali, soglie e dati reali di Luna Team, testi legali (privacy, consensi).
+3. **Contenuti:** video reali per i codici allarme (oggi segnaposto), contatti reali al posto dei dati demo.
+4. **Traduzioni:** i testi italiani nuovi vanno aggiunti al dizionario di `i18n.js`.
+5. **Email:** l'invio (conferme, certificato, richieste) oggi è simulato a video.

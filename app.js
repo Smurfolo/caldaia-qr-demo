@@ -7,7 +7,7 @@
    to change, they only call these functions.
 ------------------------------------------------------------------ */
 
-const DB_KEY = 'caldaie_qr_demo_v9';
+const DB_KEY = 'caldaie_qr_demo_v10';
 
 const SEED = {
   centri: [
@@ -173,7 +173,7 @@ function getParam(name) {
 }
 
 /* ---- v2: marchi, ruoli, piani manutenzione, alberi guasto (DEMO) ---- */
-const BRANDS = { baxi: { nome: 'Baxi', page: 'caldaia.html' }, altro: { nome: 'Altro marchio', page: 'altro-marchio.html' } };
+const BRANDS = { baxi: { nome: 'Baxi', page: 'caldaia.html' } };
 const SERVIZI = ['Manutenzione annuale ordinaria', 'Analisi fumi', 'Pronto intervento 7/7', 'Ricambi inclusi (no elettronica)', 'Linea telefonica prioritaria', 'Pulizia scambiatore', 'Verifica sicurezza e taratura'];
 const TEMPI = ['4 ore', '24 ore', '48 ore', '72 ore', '5 giorni lavorativi'];
 SEED.tecnici = [
@@ -189,12 +189,6 @@ SEED.centri[0].piani = [
 SEED.centri[1].piani = [{ id: 'p1', nome: 'Standard', servizi: [SERVIZI[0], SERVIZI[6]], tempo: '24 ore', prezzo: 119 }];
 SEED.centri[2].piani = [];
 Object.values(SEED.caldaie).forEach(c => Object.assign(c, { marchio: 'baxi', piano_attivo: null, richiesta_piano: null, segnalazioni: [] }));
-SEED.caldaie['AM-2022-0007'] = {
-  matricola: 'AM-2022-0007', marchio: 'altro', tipo: 'Marca X Condens 24', centro_id: 'centro-verdi',
-  utente: { nome: 'Anna Ferrari', posizione: 'Via Garibaldi 5, Marostica (VI)' },
-  data_installazione: '2022-10-03', data_avviamento: '2022-10-04',
-  interventi: [], garanzia: { attiva: false, scadenza: null }, piano_attivo: null, richiesta_piano: null, segnalazioni: []
-};
 const ALBERI = {
   E10: { nome: 'Pressione acqua bassa', start: 'q1', n: {
     q1: { t: 'Il manometro indica meno di 0,8 bar?', si: 'q2', no: 'tec' },
@@ -219,15 +213,15 @@ SEED.richieste_avvio = [];
 const GIORNO = 864e5;
 const isoOff = g => new Date(Date.now() + g * GIORNO).toISOString().slice(0, 10);
 SEED.caldaie['CH-2024-0091'].interventi[1].data = isoOff(-350);
-Object.assign(SEED.caldaie['AM-2022-0007'], { interventi: [{ data: isoOff(-200), tipo: 'Manutenzione ordinaria', tecnico: 'Elena Verdi' }], garanzia: { attiva: true, scadenza: isoOff(40) } });
 function addMonths(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); }
 function giorniA(iso) { return Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) / GIORNO); }
-function prossimaManutenzione(c) { const ref = (c.interventi || []).map(i => i.data).sort().pop() || c.data_avviamento; return ref ? addMonths(ref, 12) : null; }
+function isManutenzione(i) { return i.tipo === 'Manutenzione ordinaria'; }
+function prossimaManutenzione(c) { const ref = (c.interventi || []).filter(isManutenzione).map(i => i.data).sort().pop() || c.data_avviamento; return ref ? addMonths(ref, 12) : null; }
 function statoScadenza(iso) {
   if (!iso) return null; const g = giorniA(iso);
   return { data: iso, giorni: g, cls: g <= 60 ? 'warn' : 'ok', testo: g < 0 ? `scaduta da ${-g} giorni` : g === 0 ? 'scade oggi' : `tra ${g} giorni` };
 }
-function creaRichiestaAvvio(r) { const db = getDb(); db.richieste_avvio = db.richieste_avvio || []; const x = { id: 'r' + Date.now(), data: new Date().toISOString().slice(0, 10), stato: 'in attesa', ...r }; db.richieste_avvio.push(x); saveDb(db); return x; }
+function creaRichiestaAvvio(r) { const db = getDb(); db.richieste_avvio = db.richieste_avvio || []; const x = { id: 'r' + Date.now() + Math.floor(Math.random() * 1000), data: new Date().toISOString().slice(0, 10), stato: 'in attesa', ...r }; db.richieste_avvio.push(x); saveDb(db); return x; }
 function richiestaPerMatricola(m) { const l = (getDb().richieste_avvio || []).filter(r => r.matricola === m); return l.length ? l[l.length - 1] : null; }
 function aggiornaRichiesta(id, stato) { const db = getDb(), r = (db.richieste_avvio || []).find(x => x.id === id); if (r) { r.stato = stato; saveDb(db); } }
 function registraMatricole(list, marchio) {
@@ -248,7 +242,6 @@ SEED.centri[0].piani = [
   _p('p3', 'Premium', SERVIZI.slice(), 'libera', 'giorno', true, true, 249)];
 SEED.centri[1].piani = [_p('p1', 'Standard', [SERVIZI[0], SERVIZI[6]], 'ufficio', 'giorno', false, false, 119)];
 SEED.caldaie['CH-2024-0091'].estensioni = [{ id: 'e1', tipo: 'produttore', nome: ESTENSIONE_BAXI.nome, inizio: '2026-03-15', fine: isoOff(400) }];
-SEED.caldaie['AM-2022-0007'].estensioni = [{ id: 'e1', tipo: 'centro', nome: 'Estensione Assistenza Plus', inizio: '2024-10-04', fine: isoOff(300) }];
 SEED.caldaie['CH-2021-0123'] = {
   matricola: 'CH-2021-0123', marchio: 'baxi', tipo: 'Baxi Luna Platinum 32', centro_id: 'centro-rossi',
   utente: { nome: 'Giulia Conti', posizione: 'Via Marconi 8, Bassano del Grappa (VI)' },
@@ -276,8 +269,11 @@ function ordinaPiani(piani, q) { return piani.map(p => ({ p, v: valutaPiano(p, q
 
 function coperturaRicambi(c) {
   if (!c.data_avviamento) return { cls: 'none', titolo: 'Garanzia non ancora attiva', dettaglio: 'La copertura parte dal primo avviamento.' };
-  const gc = addMonths(c.data_avviamento, GARANZIA_CONV_MESI), pm = prossimaManutenzione(c), manG = pm ? giorniA(pm) : 999;
-  if (giorniA(gc) >= 0) return { cls: 'ok', titolo: 'Ricambi gratuiti', dettaglio: `Garanzia convenzionale attiva fino al ${formatData(gc)}.` };
+  const g = garanziaConvenzionale(c), pm = prossimaManutenzione(c), manG = pm ? giorniA(pm) : 999;
+  if (g.attiva) {
+    if (g.rischio) return { cls: 'warn', titolo: 'Ricambi gratuiti, ma a rischio', dettaglio: `Garanzia convenzionale attiva fino al ${formatData(g.fine)}. Esegui la manutenzione obbligatoria del primo anno entro il ${formatData(g.scad1)} per non perderla.` };
+    return { cls: 'ok', titolo: 'Ricambi gratuiti', dettaglio: `Garanzia convenzionale attiva fino al ${formatData(g.fine)}.` };
+  }
   const valide = (c.estensioni || []).filter(e => giorniA(e.fine) >= 0 && giorniA(e.inizio) <= 0);
   if (valide.length) {
     const e = valide[0], lab = e.tipo === 'produttore' ? 'Estensione Baxi' : 'Estensione del centro';
@@ -285,7 +281,7 @@ function coperturaRicambi(c) {
     if (manG <= 60) return { cls: 'warn', titolo: 'Ricambi gratuiti, ma a rischio', dettaglio: `${lab} attiva fino al ${formatData(e.fine)}. Esegui la manutenzione entro il ${formatData(pm)} per non perdere la copertura.` };
     return { cls: 'ok', titolo: 'Ricambi gratuiti', dettaglio: `${lab} attiva fino al ${formatData(e.fine)}.` };
   }
-  return { cls: 'bad', titolo: 'Ricambi a pagamento', dettaglio: (c.estensioni || []).length ? 'Garanzia convenzionale ed estensione terminate.' : 'Garanzia convenzionale terminata e nessuna estensione attiva.' };
+  return { cls: 'bad', titolo: 'Ricambi a pagamento', dettaglio: g.decaduta ? 'Garanzia convenzionale decaduta: manutenzione obbligatoria del primo anno non effettuata.' : ((c.estensioni || []).length ? 'Garanzia convenzionale ed estensione terminate.' : 'Garanzia convenzionale terminata e nessuna estensione attiva.') };
 }
 function semaforoHtml(c) {
   const s = coperturaRicambi(c), lamp = (k) => `<span class="lamp ${k} ${s.cls === k ? 'on' : ''}"></span>`;
@@ -296,6 +292,11 @@ function scadenzeHtml(c, centro) {
   const valide = (c.estensioni || []).filter(e => giorniA(e.fine) >= 0 && giorniA(e.inizio) <= 0); let avviso = '';
   if (valide.length && sm.giorni < 0) avviso = `<div class="alert bad"><strong>Estensione scaduta per manutenzione non effettuata.</strong> La manutenzione annuale è in ritardo: la copertura dell'estensione è decaduta e i ricambi non sono più gratuiti.</div>`;
   else if (valide.length && sm.giorni <= 60) avviso = `<div class="alert warn"><strong>Attenzione:</strong> se la manutenzione non viene eseguita entro il ${formatData(pm)}, l'estensione di garanzia scade e i ricambi non saranno più gratuiti.</div>`;
+  const gcv = garanziaConvenzionale(c);
+  if (gcv && !gcv.fatta && !gcv.scaduta) {
+    if (gcv.decaduta) avviso += `<div class="alert bad"><strong>Garanzia convenzionale decaduta.</strong> La manutenzione obbligatoria del primo anno non è stata effettuata.</div>`;
+    else if (gcv.rischio) avviso += `<div class="alert warn"><strong>Attenzione:</strong> se la manutenzione obbligatoria del primo anno non viene eseguita entro il ${formatData(gcv.scad1)}, la garanzia convenzionale decade.</div>`;
+  }
   const ext = (c.estensioni || []).map(e => { const s = statoScadenza(e.fine); return `<div class="data-row"><span class="k">${e.tipo === 'produttore' ? 'Estensione Baxi' : 'Estensione del centro'}</span><span class="v">${formatData(e.fine)}<br><span class="chip ${s.cls}">${s.testo}</span></span></div>`; }).join('');
   return `<div class="card"><h2>Scadenze</h2><div class="data-row"><span class="k">Prossima manutenzione</span><span class="v">${formatData(pm)}<br><span class="chip ${sm.cls}">${sm.testo}</span></span></div>${ext}${avviso}${centro ? `<div class="count-hint" style="margin:14px 0 6px">Per prenotare la manutenzione:</div><div style="display:flex;gap:10px"><button class="btn btn-secondary" style="flex:1" data-act="scrivi-man">Scrivi</button><a class="btn btn-primary" style="flex:1" href="tel:${String(centro.telefono).replace(/\s/g, '')}">Chiama</a></div>` : ''}</div>`;
 }
@@ -313,7 +314,7 @@ function upsertInstallatore(i, centroId) {
 function completaPrimaAccensione(m, p) {
   registraPrimaAccensione(m, { nomeCliente: p.nomeCliente, posizione: p.posizione, tipo: p.tipo, dataInstallazione: p.dataInstallazione, dataAvviamento: p.dataAvviamento, centro_id: p.centro_id });
   mutaCaldaia(m, c => { c.prima_accensione = { installatore: p.installatore, conformita: true, foto: p.foto || [], firma: p.firma, data: p.dataAvviamento, consenso: { privacy: true, marketing: !!p.marketing } }; if (c.utente) c.utente.email = p.emailCliente; c.codice_prodotto = p.codiceProdotto; c.cliente_confermato = true; c.messaggi = c.messaggi || []; });
-  upsertInstallatore(p.installatore, p.centro_id);
+  if ((getCentro(p.centro_id) || {}).tipo === 'CAT') upsertInstallatore(p.installatore, p.centro_id);
   accreditaPunti(p.installatore.piva, 50, 'Prima accensione ' + m);
 }
 const BOZZE_KEY = 'caldaia_bozze_v1';
@@ -403,7 +404,7 @@ function renderAuthBox(el) {
   else if (ins) el.innerHTML = `<a href="installatore.html">${escHtml(ins.referente)}</a> · <a href="#" id="logoutLink">Esci</a>`;
   else el.innerHTML = `<a href="login.html?next=${encodeURIComponent(full)}">Accesso tecnici</a>`;
   const l = el.querySelector('#logoutLink');
-  if (l) l.addEventListener('click', e => { e.preventDefault(); logout(); if (/^(index|caldaia|altro-marchio)\.html$/.test(here)) location.reload(); else location.href = 'index.html'; });
+  if (l) l.addEventListener('click', e => { e.preventDefault(); logout(); if (/^(index|caldaia)\.html$/.test(here)) location.reload(); else location.href = 'index.html'; });
 }
 
 /* ---- v7: caldaia Luna Classic (alberi di risoluzione per codice allarme) ---- */
@@ -423,7 +424,7 @@ SEED.caldaie['CH-2022-0555'] = Object.assign(JSON.parse(JSON.stringify(SEED.cald
 
 /* ---- v9: pubblicazione piani, conferma cliente, messaggi cliente con controllo richiedente, installatori del centro, codice prodotto ---- */
 SEED.centri.forEach(c => { c.piani_pubblicati = true; });
-const _cp = { 'CH-2024-0091': 'PRD-71001', 'AM-2022-0007': 'PRD-72001', 'CH-2021-0123': 'PRD-71002', 'CH-2023-0310': 'PRD-73001', 'CH-2022-0555': 'PRD-73002' };
+const _cp = { 'CH-2024-0091': 'PRD-71001', 'CH-2021-0123': 'PRD-71002', 'CH-2023-0310': 'PRD-73001', 'CH-2022-0555': 'PRD-73002' };
 Object.values(SEED.caldaie).forEach(c => { c.cliente_confermato = c.matricola !== 'CH-2022-0555'; c.messaggi = c.messaggi || []; if (_cp[c.matricola]) c.codice_prodotto = _cp[c.matricola]; if (c.utente) c.utente.email = c.utente.email || CONTATTO.mail; });
 SEED.installatori.push({ id: 'i2', ragione: 'Idraulica Neri Srl', referente: 'Carlo Neri', email: CONTATTO.mail, telefono: CONTATTO.tel, piva: '09876543210', centri: ['centro-rossi', 'centro-verdi'] });
 SEED.installatori.push({ id: 'i3', ragione: 'Verdi Impianti', referente: 'Sara Verdi', email: CONTATTO.mail, telefono: CONTATTO.tel, piva: '05555555555', centri: ['centro-verdi'] });
@@ -438,20 +439,24 @@ function inviaRichiesta(m, r) {
   if (r.telefono) righe.push(['tel', `Telefono: ${r.telefono}`]);
   righe.push(['msg', `Messaggio: ${r.testo || '—'}`]);
   mutaCaldaia(m, x => {
-    (x.messaggi = x.messaggi || []).push({ data: isoOff(0), tipo: r.tipo, nome: r.nome, email: r.email, diverso, oggetto: r.oggetto });
-    if (r.tipo === 'guasto') (x.segnalazioni = x.segnalazioni || []).push({ id: 'g' + Date.now() + Math.floor(Math.random() * 1000), data: isoOff(0), codice: r.codice, stato: 'inviata al centro', descrizione: r.testo, contatto: r.telefono, nome: r.nome, email: r.email, diverso });
+    (x.messaggi = x.messaggi || []).push({ data: isoOff(0), tipo: r.tipo, nome: r.nome, email: r.email, diverso, oggetto: r.oggetto, privacy: true });
+    if (r.tipo === 'guasto') (x.segnalazioni = x.segnalazioni || []).push({ id: 'g' + Date.now() + Math.floor(Math.random() * 1000), data: isoOff(0), codice: r.codice, stato: 'inviata al centro', descrizione: r.testo, contatto: r.telefono, nome: r.nome, email: r.email, diverso, privacy: true });
   });
   logAudit(c.centro_id, r.tipo === 'guasto' ? 'Segnalazione guasto ricevuta' : 'Messaggio del cliente ricevuto', diverso ? 'Richiedente diverso dal proprietario' : '', m, 'Cliente');
   return { a: centro.email, oggetto: r.oggetto, righe, diverso };
 }
-function aggiornaSegnalazione(m, i, stato) {
-  mutaCaldaia(m, c => { if (c.segnalazioni && c.segnalazioni[i]) c.segnalazioni[i].stato = stato; });
-  const c = getCaldaia(m); logAudit(c.centro_id, stato === 'in carico' ? 'Segnalazione presa in carico' : 'Segnalazione chiusa', (c.segnalazioni[i] || {}).codice || '', m);
+function aggiornaSegnalazione(m, i, stato, motivo) {
+  mutaCaldaia(m, c => { const g = c.segnalazioni && c.segnalazioni[i]; if (g) { g.stato = stato; if (motivo) g.motivo_chiusura = motivo; } });
+  const c = getCaldaia(m); logAudit(c.centro_id, stato === 'in carico' ? 'Segnalazione presa in carico' : 'Segnalazione chiusa', [(c.segnalazioni[i] || {}).codice, motivo ? 'Motivo: ' + motivo : ''].filter(Boolean).join(' — '), m);
 }
 function confermaCliente(m) { mutaCaldaia(m, c => { c.cliente_confermato = true; }); logAudit(getCaldaia(m).centro_id, 'Dati cliente confermati', '', m); }
 function pubblicaPiani(centroId, pub) { const db = getDb(); db.centri.find(c => c.id === centroId).piani_pubblicati = !!pub; saveDb(db); logAudit(centroId, pub ? 'Piani pubblicati' : 'Piani riaperti per modifiche'); }
-function installatoriDelCentro(cid) { return (getDb().installatori || []).filter(i => (i.centri || []).includes(cid)); }
-function aggiungiInstallatore(cid, i) { upsertInstallatore(i, cid); logAudit(cid, 'Installatore aggiunto', i.ragione); }
+function installatoriDelCentro(cid) {
+  const c = getCentro(cid) || {};
+  if (c.tipo === 'Appalto') return [{ id: 'self-' + cid, ragione: c.nome, referente: c.nome, telefono: c.telefono, email: c.email, piva: c.piva || '', self: true }];
+  return (getDb().installatori || []).filter(i => (i.centri || []).includes(cid));
+}
+function aggiungiInstallatore(cid, i) { const c = getCentro(cid); if (!c || c.tipo !== 'CAT') return false; upsertInstallatore(i, cid); logAudit(cid, 'Installatore aggiunto', i.ragione); return true; }
 
 /* ---- v10: Luna Team (punti dimostrativi) e richieste inviate dagli installatori ---- */
 SEED.installatori.forEach(x => { x.punti = { totale: 0, anno: 0, movimenti: [] }; });
@@ -462,3 +467,40 @@ function accreditaPunti(piva, n, testo) {
   const db = getDb(), x = (db.installatori || []).find(y => y.piva === piva); if (!x) return;
   x.punti = x.punti || { totale: 0, anno: 0, movimenti: [] }; x.punti.totale += n; x.punti.anno += n; x.punti.movimenti.unshift({ data: isoOff(0), testo, punti: n }); saveDb(db);
 }
+
+/* ---- v11: tipi di centro, regola manutenzione primo anno, SCMA, Baxi Più 10, segnalazioni aperte ---- */
+const TIPI_CENTRO = ['CAT', 'Appalto', 'Centro Servizi'];
+SEED.centri[0].tipo = 'CAT'; SEED.centri[1].tipo = 'Appalto'; SEED.centri[1].piva = '04444444444'; SEED.centri[2].tipo = 'Centro Servizi';
+SEED.tecnici.push({ id: 't4', nome: 'Anna Bianchi', centro_id: 'centro-bianchi', ruolo: 'master' });
+Object.assign(SEED.installatori.find(x => x.id === 'i1'), { tipo: 'lunateam' });
+Object.assign(SEED.installatori.find(x => x.id === 'i2'), { tipo: 'libero', centri: ['centro-rossi', 'centro-bianchi'] });
+Object.assign(SEED.installatori.find(x => x.id === 'i3'), { tipo: 'centro-servizi', centri: ['centro-bianchi'] });
+SEED.caldaie['CH-2024-0091'].interventi[1] = { data: isoOff(-350), tipo: 'Manutenzione ordinaria', tecnico: 'Luca Rossi' };
+const _b = JSON.parse(JSON.stringify(SEED.caldaie['CH-2023-0310']));
+SEED.caldaie['CH-2025-0777'] = Object.assign(_b, { matricola: 'CH-2025-0777', tipo: 'Baxi Luna Duo-Tec 24 kW', utente: { nome: 'Elisa Fontana', posizione: 'Via Dante 7, Bassano del Grappa (VI)', email: CONTATTO.mail }, data_installazione: isoOff(-410), data_avviamento: isoOff(-400), interventi: [], codice_prodotto: 'PRD-74001' });
+_b.prima_accensione.data = isoOff(-400);
+const BAXI_PIU10 = { nome: 'Baxi Più 10', mesi: 120 }; // demo
+const MOTIVI_CHIUSURA = ['Risolto telefonicamente', 'Intervento eseguito', 'Non coperto da garanzia', 'Segnalazione duplicata', 'Altro'];
+// Elenchi SCMA (Symptom, Componenti, Mode, Action) DIMOSTRATIVI: da sostituire con i codici ufficiali
+const SCMA = {
+  S: [['S01', 'Nessuna accensione / blocco'], ['S02', 'Rumorosità anomala'], ['S03', 'Perdita d\'acqua'], ['S04', 'Mancanza acqua calda sanitaria'], ['S05', 'Pressione impianto instabile'], ['S06', 'Codice errore sul display']],
+  C: [['C01', 'Scheda elettronica'], ['C02', 'Scambiatore'], ['C03', 'Pompa di circolazione'], ['C04', 'Valvola gas'], ['C05', 'Sensore di temperatura (NTC)'], ['C06', 'Ventilatore']],
+  M: [['M01', 'Guasto elettrico'], ['M02', 'Perdita / trafilamento'], ['M03', 'Ostruzione / incrostazione'], ['M04', 'Usura'], ['M05', 'Blocco meccanico']],
+  A: [['A01', 'Riparato in loco'], ['A02', 'Sostituito'], ['A03', 'Regolato / tarato'], ['A04', 'Pulito'], ['A05', 'Reset / aggiornamento software']]
+};
+function garanziaConvenzionale(c) {
+  if (!c.data_avviamento) return null;
+  const fine = addMonths(c.data_avviamento, GARANZIA_CONV_MESI), scad1 = addMonths(c.data_avviamento, 12);
+  const fatta = (c.interventi || []).some(i => isManutenzione(i) && i.data >= c.data_avviamento && i.data <= scad1);
+  const scaduta = giorniA(fine) < 0, decaduta = !fatta && giorniA(scad1) < 0 && !scaduta;
+  return { fine, scad1, fatta, scaduta, decaduta, attiva: !scaduta && !decaduta, rischio: !fatta && giorniA(scad1) >= 0 && giorniA(scad1) <= 60 };
+}
+function inGaranzia(c) { const s = coperturaRicambi(c).cls; return s === 'ok' || s === 'warn'; }
+function segnalazioniAperte(c) { return (c.segnalazioni || []).map((g, i) => ({ g, i })).filter(x => x.g.stato === 'inviata al centro' || x.g.stato === 'in carico'); }
+function attivaEstensione(m, tipo, nome, mesi) {
+  const c0 = getCaldaia(m), gcFine = addMonths(c0.data_avviamento || isoOff(0), GARANZIA_CONV_MESI), inizio = giorniA(gcFine) > 0 ? gcFine : isoOff(0);
+  mutaCaldaia(m, c => { (c.estensioni = c.estensioni || []).push({ id: 'e' + Date.now(), tipo, nome, inizio, fine: addMonths(inizio, mesi) }); if (c.richieste_estensione) delete c.richieste_estensione[tipo]; });
+  logAudit(c0.centro_id, 'Estensione attivata', nome, m);
+}
+
+SEED.centri.push({ id: 'centro-veneta', nome: 'Termica Veneta', email: CONTATTO.mail, telefono: CONTATTO.tel, cap: '36016', comune: 'Thiene (VI)', lat: 45.7076, lng: 11.4802, tipo: 'CAT', piani: [], piani_pubblicati: false, mostra_prezzi: true, estensione: { nome: 'Estensione Assistenza Plus', mesi: 24, prezzo: 190 } });

@@ -22,6 +22,8 @@ const me = currentInstaller();
 if (!me) { location.replace('login.html?next=installatore.html'); throw new Error('redirect'); }
 renderAuthBox(document.getElementById('authBox'));
 const esc = escHtml, out = document.getElementById('out');
+const isLimitato = x => ['appalto', 'centro-servizi'].includes(x.tipo);
+const TIPOI = { lunateam: 'Installatore Luna Team', libero: 'Installatore libero', appalto: 'Installatore di un appalto', 'centro-servizi': 'Installatore di un Centro Servizi' };
 const LIV = [['Bronzo', 0], ['Argento', 1000], ['Oro', 1500], ['Platino', 2500]];
 
 function draw() {
@@ -31,13 +33,13 @@ function draw() {
   let k = 0; LIV.forEach((l, n) => { if (pt.totale >= l[1]) k = n; });
   const next = LIV[k + 1], perc = next ? Math.round((pt.totale - LIV[k][1]) / (next[1] - LIV[k][1]) * 100) : 100;
   out.innerHTML =
-    `<div class="card"><h1>${esc(i.referente)}</h1><p class="lede" style="margin:0">${esc(i.ragione)}</p><p class="count-hint">I dati dell'installatore vengono presi in automatico quando un centro assistenza fa la prima accensione di una caldaia da lui installata.</p></div>` +
+    `<div class="card"><h1>${esc(i.referente)}</h1><p class="lede" style="margin:0">${esc(i.ragione)}</p><p style="margin:10px 0 0"><span class="chip ok">${TIPOI[i.tipo || 'libero']}</span></p><p class="count-hint">I dati dell'installatore vengono presi in automatico quando un centro assistenza fa la prima accensione di una caldaia da lui installata.</p></div>` +
     `<div class="card"><h2>Luna Team</h2><p class="count-hint" style="margin:0">I tuoi punti</p><div class="points">${pt.totale} punti</div><span class="chip ok">Livello ${LIV[k][0]}</span>` +
       `<div class="bar" style="margin:12px 0 6px"><i style="width:${perc}%"></i></div><div class="count-hint" style="margin:0 0 4px">${next ? `Mancano ${next[1] - pt.totale} punti al livello ${next[0]}` : 'Livello massimo raggiunto'}</div><div class="count-hint" style="margin:0">${pt.anno} punti quest'anno</div>` +
       `<h3>Ultimi movimenti</h3>` + (pt.movimenti.slice(0, 4).map(m => `<div class="intervento"><span>${esc(m.testo)}</span><span class="data">${formatData(m.data)} · +${m.punti} punti</span></div>`).join('') || '<p class="count-hint" style="margin:0">—</p>') +
       `<p class="count-hint">Punti dimostrativi: i dati reali arriveranno dal programma fedeltà.</p><a class="btn btn-primary btn-block" href="https://www.lunateam.it" target="_blank" rel="noopener">Vai a Luna Team</a></div>` +
     `<div class="card"><h2>Nuova richiesta di primo avviamento</h2><p class="lede">Invia una richiesta per conto del cliente finale a uno dei tuoi centri assistenza collegati.</p>` +
-      `<label for="rqCentro">Centro assistenza</label><select id="rqCentro"><option value="">— Scegli il centro —</option>${i.centri.map(id => { const c = getCentro(id); return `<option value="${c.id}">${esc(c.nome)} — ${esc(c.comune)}</option>`; }).join('')}</select>` +
+      `<label for="rqCentro">Centro assistenza</label><select id="rqCentro"><option value="">— Scegli il centro —</option><optgroup label="I tuoi centri">${i.centri.map(id => { const c = getCentro(id); return `<option value="${c.id}">${esc(c.nome)} — ${esc(c.comune)}</option>`; }).join('')}</optgroup></select>${isLimitato(i) ? '<div class="count-hint">Come installatore collegato a un appalto o a un Centro Servizi puoi inviare richieste solo ai centri a cui sei collegato.</div>' : '<label for="rqCap">Cerca altri centri per CAP</label><div class="field-row"><div><input type="text" id="rqCap" maxlength="5"></div><div><button class="btn btn-secondary btn-block" id="rqCapBtn" type="button">Cerca</button></div></div>'}` +
       `<label for="rqMat">Matricola caldaia</label><input type="text" id="rqMat" placeholder="es. CH-2023-0044"><label for="rqCp">Codice prodotto</label><input type="text" id="rqCp" placeholder="es. PRD-71001">` +
       `<h3>Dati del cliente</h3><label for="rqNome">Nome e cognome *</label><input type="text" id="rqNome"><div class="field-row"><div><label for="rqTel">Telefono *</label><input type="text" id="rqTel"></div><div><label for="rqMail">Email *</label><input type="text" id="rqMail"></div></div>` +
       `<label for="rqInd">Indirizzo dell'impianto</label><input type="text" id="rqInd"><label for="rqNote">Note</label><input type="text" id="rqNote">` +
@@ -47,11 +49,18 @@ function draw() {
     `<div class="card"><h2>Le tue installazioni</h2>` + (mie.length ? mie.map(c => `<div class="intervento"><span><strong>${esc(c.tipo)}</strong> <span class="matricola">${esc(c.matricola)}</span><br><small>Accesa da ${esc(getCentro(c.centro_id).nome)}</small></span><span class="data">${formatData(c.data_avviamento)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna caldaia collegata a te per ora.</div>`) + `</div>`;
 }
 out.addEventListener('click', e => {
+  if (e.target.id === 'rqCapBtn') {
+    const sel = document.getElementById('rqCentro'), old = sel.querySelector('optgroup[data-r]'); if (old) old.remove();
+    const trovati = elencoCentriOrdinatiPerVicinanza(document.getElementById('rqCap').value.trim()).filter(c => c.tipo === 'CAT' && !me.centri.includes(c.id)).slice(0, 5);
+    const g = document.createElement('optgroup'); g.label = 'Risultati della ricerca'; g.dataset.r = '1';
+    if (trovati.length) trovati.forEach(c => g.appendChild(new Option(`${c.nome} — ${c.comune}`, c.id))); else g.appendChild(new Option('Nessun centro trovato.', ''));
+    sel.appendChild(g); return;
+  }
   if (e.target.id !== 'rqSend') return;
   const g = id => document.getElementById(id).value.trim(), msg = document.getElementById('rqMsg');
   const err = t => { msg.style.color = 'var(--warn)'; msg.textContent = t; };
   const m = g('rqMat').toUpperCase(), cp = g('rqCp').toUpperCase(), cid = g('rqCentro');
-  if (!cid) return err('Scegli un centro assistenza.');
+  if (!cid || (isLimitato(me) && !me.centri.includes(cid))) return err('Scegli un centro assistenza.');
   if (!m || !g('rqNome') || !g('rqTel')) return err('Compila matricola, nome e cognome e telefono del cliente.');
   if (!emailValida(g('rqMail'))) return err('Inserisci un indirizzo email valido.');
   if (!document.getElementById('rqPriv').checked) return err('Serve il consenso del cliente al trattamento dei dati.');

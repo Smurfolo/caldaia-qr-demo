@@ -26,9 +26,6 @@
     <label for="csvFile">Oppure importa da file CSV / TXT (prima colonna)</label><input type="file" id="csvFile" accept=".csv,.txt,text/csv,text/plain">
     <div id="qc"></div>
 
-    <label for="brandSel">Marchio</label>
-    <select id="brandSel"><option value="baxi">Baxi (landing standard)</option><option value="altro">Altro marchio (landing multimarca)</option></select>
-
     <label for="baseUrlInput">URL base scheda caldaia</label>
     <input type="text" id="baseUrlInput">
     <div class="count-hint">Il QR conterrà questo indirizzo + <code>?id=matricola</code>. Cambialo se pubblichi su un dominio diverso da questo.</div>
@@ -66,7 +63,7 @@
   const REGEX = /^[A-Z0-9][A-Z0-9_\-\/.]{5,29}$/;
   function analizza() {
     const righe = textarea.value.split(/[\n;,]+/).map(s => s.trim()).filter(Boolean), db = getDb();
-    const escl = document.getElementById('escludiEsist').checked, brand = document.getElementById('brandSel').value;
+    const escl = document.getElementById('escludiEsist').checked, brand = 'baxi';
     const visti = new Set(), valide = [], dup = [], inv = [], esist = [];
     righe.forEach(r => {
       const m = r.toUpperCase();
@@ -89,8 +86,7 @@
   }
   textarea.addEventListener('input', updateHint);
   document.getElementById('escludiEsist').addEventListener('change', updateHint);
-  document.getElementById('brandSel').addEventListener('change', updateHint);
-  document.getElementById('csvFile').addEventListener('change', async e => {
+    document.getElementById('csvFile').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     let righe = (await f.text()).split(/\r?\n/).map(r => r.split(/[;,\t]/)[0].trim()).filter(Boolean);
     if (righe.length && ['matricola', 'matricole', 'serial', 'seriale'].includes(righe[0].toLowerCase())) righe = righe.slice(1);
@@ -122,7 +118,7 @@
       if (typeof QRCode === 'undefined') throw new Error('vendor/qrcode.js non trovato — assicurati che la cartella "vendor" sia stata caricata insieme alle pagine HTML.');
       if (!window.jspdf) throw new Error('vendor/jspdf.umd.min.js non trovato — assicurati che la cartella "vendor" sia stata caricata insieme alle pagine HTML.');
 
-      const brand = document.getElementById('brandSel').value;
+      const brand = 'baxi';
       const baseUrl = baseUrlInput.value.trim().replace(/\?.*$/, '').replace(/[^\/]*$/, BRANDS[brand].page);
       const items = await Promise.all(list.map(async m => ({
         matricola: m,
