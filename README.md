@@ -133,11 +133,12 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
   1. **alla prima accensione:** spunta nel form del tecnico + conferma (vale anche per le bozze offline);
   2. **con il contratto di manutenzione entro la fine del secondo anno** dall'avviamento, con un **codice coupon**. Il cliente può inserirlo quando richiede il piano (il codice viene verificato subito), il tecnico o il master lo può inserire o correggere quando conferma il piano. Il coupon viene consumato alla conferma e non si può riusare.
 - Non attivabile se la manutenzione obbligatoria del primo anno non è stata fatta o se il termine dei due anni è passato.
-- Coupon demo: `BAXI-GB-0001` … `BAXI-GB-0005` (in `SEED.coupon`). Demo: `CH-2023-0310` e `CH-2022-0555` (attivabile), `CH-2024-0091` (attiva dalla prima accensione), `CH-2021-0123` (terminata), `CH-2025-0777` (non attivabile).
+- Coupon demo: `BAXI-GB-0001` … `BAXI-GB-0005` (in `SEED.coupon`). Demo: `CH-2022-0555` (attivabile, dopo la conferma dei dati cliente), `CH-2024-0091` (attiva dalla prima accensione), `CH-2021-0123` (terminata), `CH-2025-0777` (non attivabile).
 - Area master: la card "Estensioni da approvare" è sostituita da **Piani di manutenzione da confermare**; le scadenze mostrano la Garanzia Baxi.
 - **UX:** errori dei form mostrati accanto al pulsante invece che in un popup; richiesta del piano con un passaggio di conferma (prima partiva con un solo tocco); dopo un'azione la pagina porta al messaggio "Fatto" o al form aperto; focus da tastiera visibile; rispetto di "riduci movimento".
 - **Bug corretti:** `sw.js` era vuoto (la demo non si apriva senza rete); la caldaia demo `CH-2023-0044` aveva un modello Vaillant precompilato; nello storico il cambio proprietario parlava di "contratti del centro".
-- Chiave localStorage `v12`: i dati demo precedenti vengono azzerati.
+- **Menu allarmi su tutte le caldaie demo:** i modelli preimpostati sono Luna Classic (`CH-2024-0091`, `CH-2021-0123`) o Luna Century (`CH-2022-0555`, `CH-2025-0777`, e `CH-2023-0044` ancora da avviare). Il modello decide i menu (`modelloAllarmi` in `alarmi.js`): una caldaia avviata con un modello senza tabelle usa ancora i vecchi alberi generici. Tolto dalla demo rapida `CH-2023-0310` (doppione).
+- Chiave localStorage `v13`: i dati demo precedenti vengono azzerati.
 
 ## Per passare alla versione reale
 

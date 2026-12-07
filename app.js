@@ -7,7 +7,7 @@
    to change, they only call these functions.
 ------------------------------------------------------------------ */
 
-const DB_KEY = 'caldaie_qr_demo_v12';
+const DB_KEY = 'caldaie_qr_demo_v13';
 
 const SEED = {
   centri: [
@@ -46,7 +46,7 @@ const SEED = {
   caldaie: {
     'CH-2024-0091': {
       matricola: 'CH-2024-0091',
-      tipo: 'Baxi Luna Duo-Tec 28 kW',
+      tipo: 'Baxi Luna Classic 24 kW',
       centro_id: 'centro-rossi',
       utente: { nome: 'Mario Bianchi', posizione: 'Via Roma 12, Bassano del Grappa (VI)' },
       data_installazione: '2024-03-14',
@@ -59,7 +59,7 @@ const SEED = {
     },
     'CH-2023-0044': {
       matricola: 'CH-2023-0044',
-      tipo: 'Baxi Luna Duo-Tec 24 kW',
+      tipo: 'Baxi Luna Century 24 kW',
       centro_id: null,
       utente: null,
       data_installazione: null,
@@ -246,7 +246,7 @@ SEED.centri[0].piani = [
 SEED.centri[1].piani = [_p('p1', 'Standard', [SERVIZI[0], SERVIZI[6]], 'ufficio', 'giorno', false, false, 119)];
 SEED.caldaie['CH-2024-0091'].garanzia_baxi = { nome: 'Garanzia Baxi', inizio: '2024-03-15', fine: '2029-03-15', canale: 'prima-accensione', coupon: null, attivata: '2024-03-15', da: 'Luca Rossi' };
 SEED.caldaie['CH-2021-0123'] = {
-  matricola: 'CH-2021-0123', marchio: 'baxi', tipo: 'Baxi Luna Platinum 32', centro_id: 'centro-rossi',
+  matricola: 'CH-2021-0123', marchio: 'baxi', tipo: 'Baxi Luna Classic 28 kW', centro_id: 'centro-rossi',
   utente: { nome: 'Giulia Conti', posizione: 'Via Marconi 8, Bassano del Grappa (VI)' },
   data_installazione: '2021-02-10', data_avviamento: '2021-02-12',
   interventi: [{ data: isoOff(-420), tipo: 'Manutenzione ordinaria', tecnico: 'Marco Neri' }],
@@ -334,11 +334,11 @@ const BAXI_CONSIGLIA = [
 SEED.centri.forEach(c => { c.mostra_prezzi = true; });
 SEED.audit = [];
 SEED.caldaie['CH-2024-0091'].segnalazioni = [
-  { data: isoOff(-40), codice: 'E10', stato: 'risolta autonomamente' }, { data: isoOff(-25), codice: 'E10', stato: 'risolta autonomamente' },
-  { data: isoOff(-12), codice: 'E02', stato: 'inviata al centro', descrizione: 'si ferma la sera', contatto: CONTATTO.tel }];
+  { data: isoOff(-40), codice: 'H.02.07', stato: 'risolta autonomamente' }, { data: isoOff(-25), codice: 'H.02.07', stato: 'risolta autonomamente' },
+  { data: isoOff(-12), codice: 'H.01.14', stato: 'inviata al centro', descrizione: 'si ferma la sera', contatto: CONTATTO.tel }];
 SEED.caldaie['CH-2021-0123'].segnalazioni = [
-  { data: isoOff(-60), codice: 'E01', stato: 'risolta autonomamente' }, { data: isoOff(-20), codice: 'E05', stato: 'inviata al centro', descrizione: 'codice sul display', contatto: CONTATTO.tel },
-  { data: isoOff(-5), codice: 'E10', stato: 'risolta autonomamente' }];
+  { data: isoOff(-60), codice: 'H.03.02', stato: 'risolta autonomamente' }, { data: isoOff(-20), codice: 'E.01.04', stato: 'inviata al centro', descrizione: 'codice sul display', contatto: CONTATTO.tel },
+  { data: isoOff(-5), codice: 'H.02.07', stato: 'risolta autonomamente' }];
 
 function logAudit(centroId, azione, dettaglio, matr, chi) {
   const db = getDb(); db.audit = db.audit || [];
@@ -461,7 +461,7 @@ Object.assign(SEED.installatori.find(x => x.id === 'i2'), { tipo: 'libero', cent
 Object.assign(SEED.installatori.find(x => x.id === 'i3'), { tipo: 'centro-servizi', centri: ['centro-bianchi'] });
 SEED.caldaie['CH-2024-0091'].interventi[1] = { data: isoOff(-350), tipo: 'Manutenzione ordinaria', tecnico: 'Luca Rossi' };
 const _b = JSON.parse(JSON.stringify(SEED.caldaie['CH-2023-0310']));
-SEED.caldaie['CH-2025-0777'] = Object.assign(_b, { matricola: 'CH-2025-0777', tipo: 'Baxi Luna Duo-Tec 24 kW', utente: { nome: 'Elisa Fontana', posizione: 'Via Dante 7, Bassano del Grappa (VI)', email: CONTATTO.mail }, data_installazione: isoOff(-410), data_avviamento: isoOff(-400), interventi: [], codice_prodotto: 'PRD-74001' });
+SEED.caldaie['CH-2025-0777'] = Object.assign(_b, { matricola: 'CH-2025-0777', tipo: 'Baxi Luna Century 28 kW', utente: { nome: 'Elisa Fontana', posizione: 'Via Dante 7, Bassano del Grappa (VI)', email: CONTATTO.mail }, data_installazione: isoOff(-410), data_avviamento: isoOff(-400), interventi: [], codice_prodotto: 'PRD-74001' });
 _b.prima_accensione.data = isoOff(-400);
 const MOTIVI_CHIUSURA = ['Risolto telefonicamente', 'Intervento eseguito', 'Non coperto da garanzia', 'Segnalazione duplicata', 'Altro'];
 // Elenchi SCMA (Symptom, Componenti, Mode, Action) DIMOSTRATIVI: da sostituire con i codici ufficiali

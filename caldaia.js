@@ -317,7 +317,7 @@ function primaAccensioneForm(centro, centroLoggato) {
     <label for="fPosizione">Indirizzo installazione</label><input type="text" id="fPosizione" value="${esc(rqA.indirizzo)}">
     <label for="fMail">Email cliente *</label><input type="text" id="fMail" value="${esc(rqA.email)}"><div class="count-hint">Qui verrà inviato il certificato di prima accensione.</div>
     <h3>Impianto</h3>
-    <label for="fTipo">Modello caldaia</label><input type="text" id="fTipo" placeholder="es. Baxi Luna Duo-Tec 28 kW" value="${esc(c0.tipo)}">
+    <label for="fTipo">Modello caldaia</label><input type="text" id="fTipo" placeholder="es. Baxi Luna Classic 24 kW" value="${esc(c0.tipo)}">
     <label for="fCodP">Codice prodotto</label><input type="text" id="fCodP" value="${esc(getParam('cp') || c0.codice_prodotto || rqA.codice_prodotto)}">
     <div class="field-row"><div><label for="fInstall">Data installazione</label><input type="date" id="fInstall"></div><div><label for="fAvvio">Data avviamento</label><input type="date" id="fAvvio"></div></div>
     <h3>Installatore</h3>
