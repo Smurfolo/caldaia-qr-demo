@@ -7,7 +7,7 @@
    to change, they only call these functions.
 ------------------------------------------------------------------ */
 
-const DB_KEY = 'caldaie_qr_demo_v10';
+const DB_KEY = 'caldaie_qr_demo_v12';
 
 const SEED = {
   centri: [
@@ -59,7 +59,7 @@ const SEED = {
     },
     'CH-2023-0044': {
       matricola: 'CH-2023-0044',
-      tipo: 'Vaillant ecoTEC plus',
+      tipo: 'Baxi Luna Duo-Tec 24 kW',
       centro_id: null,
       utente: null,
       data_installazione: null,
@@ -142,7 +142,7 @@ function registraPrimaAccensione(matricola, dati) {
   const db = getDb();
   const prev = db.caldaie[matricola] || {};
   db.caldaie[matricola] = {
-    matricola, marchio: prev.marchio || 'baxi', piano_attivo: null, richiesta_piano: null, segnalazioni: [], estensioni: [], richieste_estensione: {}, stato: 'attiva',
+    matricola, marchio: prev.marchio || 'baxi', piano_attivo: null, richiesta_piano: null, segnalazioni: [], garanzia_baxi: null, stato: 'attiva',
     tipo: dati.tipo,
     centro_id: dati.centro_id,
     utente: { nome: dati.nomeCliente, posizione: dati.posizione },
@@ -226,32 +226,35 @@ function richiestaPerMatricola(m) { const l = (getDb().richieste_avvio || []).fi
 function aggiornaRichiesta(id, stato) { const db = getDb(), r = (db.richieste_avvio || []).find(x => x.id === id); if (r) { r.stato = stato; saveDb(db); } }
 function registraMatricole(list, marchio) {
   const db = getDb(); let n = 0;
-  list.forEach(m => { if (!db.caldaie[m]) { db.caldaie[m] = { matricola: m, marchio, tipo: null, centro_id: null, utente: null, data_installazione: null, data_avviamento: null, interventi: [], garanzia: { attiva: false, scadenza: null }, piano_attivo: null, richiesta_piano: null, segnalazioni: [], estensioni: [], richieste_estensione: {}, stato: 'attiva' }; n++; } });
+  list.forEach(m => { if (!db.caldaie[m]) { db.caldaie[m] = { matricola: m, marchio, tipo: null, centro_id: null, utente: null, data_installazione: null, data_avviamento: null, interventi: [], garanzia: { attiva: false, scadenza: null }, piano_attivo: null, richiesta_piano: null, segnalazioni: [], garanzia_baxi: null, stato: 'attiva' }; n++; } });
   saveDb(db); return n;
 }
 
 /* ---- v4: contatti, piani strutturati, semaforo ricambi, estensioni, installatori, bozze offline, rottamazione ---- */
 const CONTATTO = { tel: '0424517800', mail: 'baxi.service@baxi.it' };
 const GARANZIA_CONV_MESI = 24; // demo: durata garanzia convenzionale
-const ESTENSIONE_BAXI = { nome: 'Estensione di garanzia Baxi', mesi: 36 }; // demo
-SEED.centri.forEach(c => { c.estensione = { nome: 'Estensione Assistenza Plus', mesi: 24, prezzo: 190 }; });
+// Garanzia Baxi (DEMO): copertura fino a 5 anni dall'avviamento, valida solo con la manutenzione annuale.
+// Si attiva in due modi: alla prima accensione (spunta + conferma) oppure insieme al contratto di manutenzione
+// entro la fine del secondo anno dall'avviamento, con un codice coupon. Durate e coupon sono segnaposto.
+const GARANZIA_BAXI = { nome: 'Garanzia Baxi', mesi: 60, entroMesi: 24 };
+SEED.coupon = { 'BAXI-GB-0001': null, 'BAXI-GB-0002': null, 'BAXI-GB-0003': null, 'BAXI-GB-0004': null, 'BAXI-GB-0005': null }; // null = libero, altrimenti matricola su cui è stato usato
 const _p = (id, nome, servizi, man, urg, dom, ricambi, prezzo) => ({ id, nome, servizi, man, urg, dom, ricambi, prezzo });
 SEED.centri[0].piani = [
   _p('p1', 'Base', [SERVIZI[0], SERVIZI[1]], 'ufficio', '48h', false, false, 89),
   _p('p2', 'Comfort', [SERVIZI[0], SERVIZI[1], SERVIZI[5]], 'libera', '48h', false, false, 149),
   _p('p3', 'Premium', SERVIZI.slice(), 'libera', 'giorno', true, true, 249)];
 SEED.centri[1].piani = [_p('p1', 'Standard', [SERVIZI[0], SERVIZI[6]], 'ufficio', 'giorno', false, false, 119)];
-SEED.caldaie['CH-2024-0091'].estensioni = [{ id: 'e1', tipo: 'produttore', nome: ESTENSIONE_BAXI.nome, inizio: '2026-03-15', fine: isoOff(400) }];
+SEED.caldaie['CH-2024-0091'].garanzia_baxi = { nome: 'Garanzia Baxi', inizio: '2024-03-15', fine: '2029-03-15', canale: 'prima-accensione', coupon: null, attivata: '2024-03-15', da: 'Luca Rossi' };
 SEED.caldaie['CH-2021-0123'] = {
   matricola: 'CH-2021-0123', marchio: 'baxi', tipo: 'Baxi Luna Platinum 32', centro_id: 'centro-rossi',
   utente: { nome: 'Giulia Conti', posizione: 'Via Marconi 8, Bassano del Grappa (VI)' },
   data_installazione: '2021-02-10', data_avviamento: '2021-02-12',
   interventi: [{ data: isoOff(-420), tipo: 'Manutenzione ordinaria', tecnico: 'Marco Neri' }],
   garanzia: { attiva: false, scadenza: null }, piano_attivo: null, richiesta_piano: null, segnalazioni: [],
-  estensioni: [{ id: 'e1', tipo: 'centro', nome: 'Estensione Assistenza Plus', inizio: '2023-02-12', fine: isoOff(100) }],
+  garanzia_baxi: { nome: 'Garanzia Baxi', inizio: '2021-02-12', fine: '2026-02-12', canale: 'prima-accensione', coupon: null, attivata: '2021-02-12', da: 'Marco Neri' },
   prima_accensione: { installatore: { ragione: 'Termo Installazioni Bianchi', referente: 'Paolo Bianchi', email: CONTATTO.mail, telefono: CONTATTO.tel, piva: '01234567890' }, conformita: true, foto: [], firma: null, data: '2021-02-12' }
 };
-Object.values(SEED.caldaie).forEach(c => { c.estensioni = c.estensioni || []; c.richieste_estensione = c.richieste_estensione || {}; c.stato = c.stato || 'attiva'; });
+Object.values(SEED.caldaie).forEach(c => { c.garanzia_baxi = c.garanzia_baxi || null; c.stato = c.stato || 'attiva'; });
 SEED.installatori = [{ id: 'i1', ragione: 'Termo Installazioni Bianchi', referente: 'Paolo Bianchi', email: CONTATTO.mail, telefono: CONTATTO.tel, piva: '01234567890', centri: ['centro-rossi'] }];
 
 function descrPiano(p) {
@@ -274,14 +277,14 @@ function coperturaRicambi(c) {
     if (g.rischio) return { cls: 'warn', titolo: 'Ricambi gratuiti, ma a rischio', dettaglio: `Garanzia convenzionale attiva fino al ${formatData(g.fine)}. Esegui la manutenzione obbligatoria del primo anno entro il ${formatData(g.scad1)} per non perderla.` };
     return { cls: 'ok', titolo: 'Ricambi gratuiti', dettaglio: `Garanzia convenzionale attiva fino al ${formatData(g.fine)}.` };
   }
-  const valide = (c.estensioni || []).filter(e => giorniA(e.fine) >= 0 && giorniA(e.inizio) <= 0);
-  if (valide.length) {
-    const e = valide[0], lab = e.tipo === 'produttore' ? 'Estensione Baxi' : 'Estensione del centro';
-    if (manG < 0) return { cls: 'bad', titolo: 'Ricambi a pagamento', dettaglio: `${lab} scaduta per manutenzione non effettuata.` };
-    if (manG <= 60) return { cls: 'warn', titolo: 'Ricambi gratuiti, ma a rischio', dettaglio: `${lab} attiva fino al ${formatData(e.fine)}. Esegui la manutenzione entro il ${formatData(pm)} per non perdere la copertura.` };
-    return { cls: 'ok', titolo: 'Ricambi gratuiti', dettaglio: `${lab} attiva fino al ${formatData(e.fine)}.` };
+  const gb = c.garanzia_baxi;
+  if (g.decaduta) return { cls: 'bad', titolo: 'Ricambi a pagamento', dettaglio: gb ? 'Garanzia convenzionale e Garanzia Baxi decadute: manutenzione obbligatoria del primo anno non effettuata.' : 'Garanzia convenzionale decaduta: manutenzione obbligatoria del primo anno non effettuata.' };
+  if (gb && giorniA(gb.fine) >= 0) {
+    if (manG < 0) return { cls: 'bad', titolo: 'Ricambi a pagamento', dettaglio: 'Garanzia Baxi scaduta per manutenzione non effettuata.' };
+    if (manG <= 60) return { cls: 'warn', titolo: 'Ricambi gratuiti, ma a rischio', dettaglio: `Garanzia Baxi attiva fino al ${formatData(gb.fine)}. Esegui la manutenzione entro il ${formatData(pm)} per non perdere la copertura.` };
+    return { cls: 'ok', titolo: 'Ricambi gratuiti', dettaglio: `Garanzia Baxi attiva fino al ${formatData(gb.fine)}.` };
   }
-  return { cls: 'bad', titolo: 'Ricambi a pagamento', dettaglio: g.decaduta ? 'Garanzia convenzionale decaduta: manutenzione obbligatoria del primo anno non effettuata.' : ((c.estensioni || []).length ? 'Garanzia convenzionale ed estensione terminate.' : 'Garanzia convenzionale terminata e nessuna estensione attiva.') };
+  return { cls: 'bad', titolo: 'Ricambi a pagamento', dettaglio: gb ? 'Garanzia convenzionale e Garanzia Baxi terminate.' : 'Garanzia convenzionale terminata.' };
 }
 function semaforoHtml(c) {
   const s = coperturaRicambi(c), lamp = (k) => `<span class="lamp ${k} ${s.cls === k ? 'on' : ''}"></span>`;
@@ -289,19 +292,17 @@ function semaforoHtml(c) {
 }
 function scadenzeHtml(c, centro) {
   const pm = prossimaManutenzione(c), sm = statoScadenza(pm); if (!sm) return '';
-  const valide = (c.estensioni || []).filter(e => giorniA(e.fine) >= 0 && giorniA(e.inizio) <= 0); let avviso = '';
-  if (valide.length && sm.giorni < 0) avviso = `<div class="alert bad"><strong>Estensione scaduta per manutenzione non effettuata.</strong> La manutenzione annuale è in ritardo: la copertura dell'estensione è decaduta e i ricambi non sono più gratuiti.</div>`;
-  else if (valide.length && sm.giorni <= 60) avviso = `<div class="alert warn"><strong>Attenzione:</strong> se la manutenzione non viene eseguita entro il ${formatData(pm)}, l'estensione di garanzia scade e i ricambi non saranno più gratuiti.</div>`;
-  const gcv = garanziaConvenzionale(c);
+  const gb = c.garanzia_baxi, gcv = garanziaConvenzionale(c), gbIn = gb && giorniA(gb.fine) >= 0 && !(gcv && gcv.decaduta); let avviso = '';
+  if (gbIn && gcv && !gcv.attiva && sm.giorni < 0) avviso = `<div class="alert bad"><strong>Garanzia Baxi scaduta per manutenzione non effettuata.</strong> La manutenzione annuale è in ritardo: i ricambi non sono più gratuiti.</div>`;
+  else if (gbIn && sm.giorni <= 60) avviso = `<div class="alert warn"><strong>Attenzione:</strong> se la manutenzione non viene eseguita entro il ${formatData(pm)}, la Garanzia Baxi decade e i ricambi non saranno più gratuiti.</div>`;
   if (gcv && !gcv.fatta && !gcv.scaduta) {
     if (gcv.decaduta) avviso += `<div class="alert bad"><strong>Garanzia convenzionale decaduta.</strong> La manutenzione obbligatoria del primo anno non è stata effettuata.</div>`;
     else if (gcv.rischio) avviso += `<div class="alert warn"><strong>Attenzione:</strong> se la manutenzione obbligatoria del primo anno non viene eseguita entro il ${formatData(gcv.scad1)}, la garanzia convenzionale decade.</div>`;
   }
-  const ext = (c.estensioni || []).map(e => { const s = statoScadenza(e.fine); return `<div class="data-row"><span class="k">${e.tipo === 'produttore' ? 'Estensione Baxi' : 'Estensione del centro'}</span><span class="v">${formatData(e.fine)}<br><span class="chip ${s.cls}">${s.testo}</span></span></div>`; }).join('');
+  const gs = gb && statoScadenza(gb.fine), ext = gb ? `<div class="data-row"><span class="k">Garanzia Baxi</span><span class="v">${formatData(gb.fine)}<br><span class="chip ${gs.cls}">${gs.testo}</span></span></div>` : '';
   return `<div class="card"><h2>Scadenze</h2><div class="data-row"><span class="k">Prossima manutenzione</span><span class="v">${formatData(pm)}<br><span class="chip ${sm.cls}">${sm.testo}</span></span></div>${ext}${avviso}${centro ? `<div class="count-hint" style="margin:14px 0 6px">Per prenotare la manutenzione:</div><div style="display:flex;gap:10px"><button class="btn btn-secondary" style="flex:1" data-act="scrivi-man">Scrivi</button><a class="btn btn-primary" style="flex:1" href="tel:${String(centro.telefono).replace(/\s/g, '')}">Chiama</a></div>` : ''}</div>`;
 }
-function richiediPiano(m, id, prefs) { mutaCaldaia(m, c => { c.richiesta_piano = { piano_id: id, data: isoOff(0), prefs: prefs || null }; }); }
-function aggiungiEstensione(m, e) { mutaCaldaia(m, c => { (c.estensioni = c.estensioni || []).push({ id: 'e' + Date.now(), ...e }); }); }
+function richiediPiano(m, id, prefs, coupon) { mutaCaldaia(m, c => { c.richiesta_piano = { piano_id: id, data: isoOff(0), prefs: prefs || null, coupon: coupon || null }; }); }
 function rottama(m, info) { mutaCaldaia(m, c => { c.stato = 'rottamata'; c.rottamazione = { data: isoOff(0), ...info }; }); if (info.tipo === 'baxi' && info.matricola) registraMatricole([info.matricola], 'baxi'); }
 function upsertInstallatore(i, centroId) {
   const db = getDb(); db.installatori = db.installatori || [];
@@ -316,6 +317,7 @@ function completaPrimaAccensione(m, p) {
   mutaCaldaia(m, c => { c.prima_accensione = { installatore: p.installatore, conformita: true, foto: p.foto || [], firma: p.firma, data: p.dataAvviamento, consenso: { privacy: true, marketing: !!p.marketing } }; if (c.utente) c.utente.email = p.emailCliente; c.codice_prodotto = p.codiceProdotto; c.cliente_confermato = true; c.messaggi = c.messaggi || []; });
   if ((getCentro(p.centro_id) || {}).tipo === 'CAT') upsertInstallatore(p.installatore, p.centro_id);
   accreditaPunti(p.installatore.piva, 50, 'Prima accensione ' + m);
+  if (p.garanziaBaxi) attivaGaranziaBaxi(m, 'prima-accensione');
 }
 const BOZZE_KEY = 'caldaia_bozze_v1';
 function getBozze() { try { return JSON.parse(localStorage.getItem(BOZZE_KEY) || '[]'); } catch (e) { return []; } }
@@ -347,22 +349,6 @@ function decidiPiano(m, accetta) {
   mutaCaldaia(m, c => { if (accetta && c.richiesta_piano) c.piano_attivo = c.richiesta_piano.piano_id; c.richiesta_piano = null; });
   logAudit(getCaldaia(m).centro_id, accetta ? 'Piano di manutenzione confermato' : 'Piano di manutenzione rifiutato', '', m);
 }
-function richiediEstensione(m, tipo) { mutaCaldaia(m, c => { c.richieste_estensione = c.richieste_estensione || {}; c.richieste_estensione[tipo] = { data: isoOff(0), stato: 'richiesta' }; }); }
-function preApprovaEstensione(m, tipo) { const a = attore(); mutaCaldaia(m, c => { const r = (c.richieste_estensione || {})[tipo]; if (r && r.stato === 'richiesta') { r.stato = 'pre-approvata'; r.preDa = a.nome; } }); }
-function risolviEstensione(m, tipo, accetta) {
-  if (attore().ruolo !== 'master') return false;
-  const c0 = getCaldaia(m); if (!c0 || !(c0.richieste_estensione || {})[tipo]) return false;
-  mutaCaldaia(m, c => {
-    if (accetta) {
-      const cen = getCentro(c.centro_id), es = cen.estensione || {}, mesi = tipo === 'produttore' ? ESTENSIONE_BAXI.mesi : (es.mesi || 24);
-      const gc = addMonths(c.data_avviamento || isoOff(0), GARANZIA_CONV_MESI), inizio = giorniA(gc) > 0 ? gc : isoOff(0);
-      (c.estensioni = c.estensioni || []).push({ id: 'e' + Date.now(), tipo, nome: tipo === 'produttore' ? ESTENSIONE_BAXI.nome : es.nome, inizio, fine: addMonths(inizio, mesi) });
-    }
-    delete c.richieste_estensione[tipo];
-  });
-  logAudit(c0.centro_id, accetta ? 'Estensione approvata (definitiva)' : 'Estensione rifiutata', tipo === 'produttore' ? 'Produttore (Baxi)' : 'Centro assistenza', m);
-  return true;
-}
 function cambioProprietario(m, p) {
   const prima = getCaldaia(m), vecchio = prima.utente ? prima.utente.nome : '—';
   mutaCaldaia(m, c => {
@@ -370,11 +356,11 @@ function cambioProprietario(m, p) {
     c.utente = { nome: p.nome, posizione: p.posizione || (c.utente && c.utente.posizione), telefono: p.telefono, email: p.email };
     c.consenso_proprietario = { privacy: true, marketing: !!p.marketing, raccolto_da: p.operatore, data: p.data };
     c.cliente_confermato = false;
-    c.richiesta_piano = null; c.richieste_estensione = {};
+    c.richiesta_piano = null;
     c.segnalazioni = (c.segnalazioni || []).map(s => ({ data: s.data, codice: s.codice, stato: s.stato }));
-    if (!p.manteniContratti) { c.piano_attivo = null; (c.estensioni || []).forEach(e => { if (e.tipo === 'centro' && giorniA(e.fine) >= 0) e.fine = p.data; }); }
+    if (!p.manteniContratti) c.piano_attivo = null;
   });
-  logAudit(prima.centro_id, 'Cambio proprietario', `Da ${vecchio} a ${p.nome}${p.manteniContratti ? ' (contratti del centro mantenuti)' : ' (contratti del centro chiusi)'}`, m);
+  logAudit(prima.centro_id, 'Cambio proprietario', `Da ${vecchio} a ${p.nome}${p.manteniContratti ? ' (piano di manutenzione mantenuto)' : ' (piano di manutenzione chiuso)'}`, m);
 }
 const _w = (n, f) => { const o = globalThis[n]; globalThis[n] = function (...a) { const r = o.apply(this, a); try { f(...a); } catch (e) { /* log non bloccante */ } return r; }; };
 _w('aggiornaRichiesta', (id, st) => { const r = (getDb().richieste_avvio || []).find(x => x.id === id); if (r) logAudit(r.centro_id, `Richiesta di avviamento ${st}`, r.nome, r.matricola); });
@@ -383,8 +369,6 @@ _w('aggiungiIntervento', (m, i) => logAudit(getCaldaia(m).centro_id, 'Intervento
 _w('rottama', (m, i) => logAudit(getCaldaia(m).centro_id, 'Caldaia rottamata', i.tipo === 'baxi' ? 'Sostituita con Baxi ' + i.matricola : i.tipo === 'altro' ? 'Sostituita con ' + i.descrizione : 'Nessuna sostituzione', m));
 _w('salvaPiani', cid => logAudit(cid, 'Piani di manutenzione aggiornati'));
 _w('richiediPiano', (m, id) => logAudit(getCaldaia(m).centro_id, 'Richiesta piano di manutenzione', 'Piano ' + id, m, 'Cliente'));
-_w('richiediEstensione', (m, t) => logAudit(getCaldaia(m).centro_id, 'Richiesta contratto di estensione', t === 'produttore' ? 'Produttore (Baxi)' : 'Centro assistenza', m, 'Cliente'));
-_w('preApprovaEstensione', (m, t) => logAudit(getCaldaia(m).centro_id, 'Estensione pre-approvata', t === 'produttore' ? 'Produttore (Baxi)' : 'Centro assistenza', m));
 _w('creaRichiestaAvvio', r => logAudit(r.centro_id, 'Nuova richiesta di avviamento', r.nome, r.matricola, r.da_installatore ? r.da_installatore.referente + ' (installatore)' : 'Cliente'));
 
 /* ---- v6: sessione (login finto), aree separate ---- */
@@ -413,7 +397,7 @@ SEED.caldaie['CH-2023-0310'] = {
   utente: { nome: 'Franca Moretti', posizione: 'Via Verdi 3, Bassano del Grappa (VI)' },
   data_installazione: isoOff(-310), data_avviamento: isoOff(-300),
   interventi: [{ data: isoOff(-200), tipo: 'Manutenzione ordinaria', tecnico: 'Luca Rossi' }],
-  garanzia: { attiva: false, scadenza: null }, estensioni: [], richieste_estensione: {}, stato: 'attiva', piano_attivo: null, richiesta_piano: null, segnalazioni: [],
+  garanzia: { attiva: false, scadenza: null }, garanzia_baxi: null, stato: 'attiva', piano_attivo: null, richiesta_piano: null, segnalazioni: [],
   prima_accensione: { installatore: { ragione: 'Termo Installazioni Bianchi', referente: 'Paolo Bianchi', email: CONTATTO.mail, telefono: CONTATTO.tel, piva: '01234567890' }, conformita: true, foto: [], firma: null, data: isoOff(-300) }
 };
 
@@ -479,7 +463,6 @@ SEED.caldaie['CH-2024-0091'].interventi[1] = { data: isoOff(-350), tipo: 'Manute
 const _b = JSON.parse(JSON.stringify(SEED.caldaie['CH-2023-0310']));
 SEED.caldaie['CH-2025-0777'] = Object.assign(_b, { matricola: 'CH-2025-0777', tipo: 'Baxi Luna Duo-Tec 24 kW', utente: { nome: 'Elisa Fontana', posizione: 'Via Dante 7, Bassano del Grappa (VI)', email: CONTATTO.mail }, data_installazione: isoOff(-410), data_avviamento: isoOff(-400), interventi: [], codice_prodotto: 'PRD-74001' });
 _b.prima_accensione.data = isoOff(-400);
-const BAXI_PIU10 = { nome: 'Baxi Più 10', mesi: 120 }; // demo
 const MOTIVI_CHIUSURA = ['Risolto telefonicamente', 'Intervento eseguito', 'Non coperto da garanzia', 'Segnalazione duplicata', 'Altro'];
 // Elenchi SCMA (Symptom, Componenti, Mode, Action) DIMOSTRATIVI: da sostituire con i codici ufficiali
 const SCMA = {
@@ -497,10 +480,33 @@ function garanziaConvenzionale(c) {
 }
 function inGaranzia(c) { const s = coperturaRicambi(c).cls; return s === 'ok' || s === 'warn'; }
 function segnalazioniAperte(c) { return (c.segnalazioni || []).map((g, i) => ({ g, i })).filter(x => x.g.stato === 'inviata al centro' || x.g.stato === 'in carico'); }
-function attivaEstensione(m, tipo, nome, mesi) {
-  const c0 = getCaldaia(m), gcFine = addMonths(c0.data_avviamento || isoOff(0), GARANZIA_CONV_MESI), inizio = giorniA(gcFine) > 0 ? gcFine : isoOff(0);
-  mutaCaldaia(m, c => { (c.estensioni = c.estensioni || []).push({ id: 'e' + Date.now(), tipo, nome, inizio, fine: addMonths(inizio, mesi) }); if (c.richieste_estensione) delete c.richieste_estensione[tipo]; });
-  logAudit(c0.centro_id, 'Estensione attivata', nome, m);
+/* ---- v12: Garanzia Baxi (al posto delle estensioni) ---- */
+// Può la caldaia ricevere la Garanzia Baxi insieme al contratto di manutenzione?
+function idoneitaGaranziaBaxi(c) {
+  if (!c || !c.data_avviamento) return { ok: false, motivo: 'La caldaia non è ancora stata avviata.' };
+  if (c.garanzia_baxi) return { ok: false, motivo: 'Garanzia Baxi già attivata.' };
+  const entro = addMonths(c.data_avviamento, GARANZIA_BAXI.entroMesi), g = garanziaConvenzionale(c);
+  if (giorniA(entro) < 0) return { ok: false, entro, motivo: `Non più attivabile: il termine (fine del secondo anno dall'avviamento) è scaduto il ${formatData(entro)}.` };
+  if (g && g.decaduta) return { ok: false, entro, motivo: 'Non attivabile: la manutenzione obbligatoria del primo anno non è stata effettuata.' };
+  return { ok: true, entro };
+}
+function normCoupon(x) { return String(x || '').trim().toUpperCase().replace(/\s+/g, ''); }
+function verificaCoupon(code) {
+  const k = normCoupon(code), db = getDb(), cp = db.coupon || {};
+  if (!k) return { ok: false, msg: 'Inserisci il codice coupon della Garanzia Baxi.' };
+  if (!Object.prototype.hasOwnProperty.call(cp, k)) return { ok: false, msg: 'Codice coupon non valido: controlla di averlo scritto correttamente.' };
+  if (cp[k]) return { ok: false, msg: 'Questo codice coupon è già stato usato.' };
+  return { ok: true, code: k };
+}
+function attivaGaranziaBaxi(m, canale, coupon) {
+  const db = getDb(), c = db.caldaie[m];
+  if (!c || !c.data_avviamento || c.garanzia_baxi) return false;
+  let k = null;
+  if (canale === 'contratto') { const v = verificaCoupon(coupon); if (!v.ok || !idoneitaGaranziaBaxi(c).ok) return false; k = v.code; db.coupon[k] = m; }
+  c.garanzia_baxi = { nome: GARANZIA_BAXI.nome, inizio: c.data_avviamento, fine: addMonths(c.data_avviamento, GARANZIA_BAXI.mesi), canale, coupon: k, attivata: isoOff(0), da: attore().nome };
+  saveDb(db);
+  logAudit(c.centro_id, 'Garanzia Baxi attivata', canale === 'contratto' ? 'Con il contratto di manutenzione · coupon ' + k : 'Alla prima accensione', m);
+  return true;
 }
 
-SEED.centri.push({ id: 'centro-veneta', nome: 'Termica Veneta', email: CONTATTO.mail, telefono: CONTATTO.tel, cap: '36016', comune: 'Thiene (VI)', lat: 45.7076, lng: 11.4802, tipo: 'CAT', piani: [], piani_pubblicati: false, mostra_prezzi: true, estensione: { nome: 'Estensione Assistenza Plus', mesi: 24, prezzo: 190 } });
+SEED.centri.push({ id: 'centro-veneta', nome: 'Termica Veneta', email: CONTATTO.mail, telefono: CONTATTO.tel, cap: '36016', comune: 'Thiene (VI)', lat: 45.7076, lng: 11.4802, tipo: 'CAT', piani: [], piani_pubblicati: false, mostra_prezzi: true });

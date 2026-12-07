@@ -451,3 +451,10 @@ ol.steps-list { margin: 0 0 4px; padding-left: 20px; line-height: 1.7; font-size
 /* --- v10: richieste da installatori, Luna Team --- */
 .plan.hl { border: 2px solid var(--flame); background: rgba(0, 87, 168, 0.08); }
 .points { font-size: 34px; font-weight: 700; color: var(--flame); margin: 4px 0 8px; }
+
+/* v12: errori inline, focus da tastiera, conferme */
+.form-err { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); font-size: 14px; line-height: 1.45; font-weight: 600; }
+.form-err + .btn, .form-err + div { margin-top: 10px !important; }
+a:focus-visible, button:focus-visible, .btn:focus-visible, input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 3px solid var(--flame); outline-offset: 2px; }
+.card.flash { border: 1px solid var(--ok); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }

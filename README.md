@@ -126,10 +126,23 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
 - **Installatori:** Luna Team e liberi vedono prima i loro CAT collegati e possono cercarne altri per CAP; quelli collegati a un appalto o a un Centro Servizi inviano richieste solo ai centri collegati. Demo: Paolo Bianchi (Luna Team), Carlo Neri (libero), Sara Verdi (Centro Servizi).
 - Chiave localStorage `v10`: i dati demo precedenti vengono azzerati.
 
+### v12 — Garanzia Baxi al posto delle estensioni
+
+- **Estensioni rimosse** (estensione Baxi, estensione del centro, Baxi Più 10, approvazioni del master): non si possono più offrire. Le note v4–v11 qui sopra che parlano di estensioni sono superate.
+- **Garanzia Baxi** (`GARANZIA_BAXI` in `app.js`: in demo copre fino a 5 anni dall'avviamento e resta valida solo con la manutenzione annuale). Si attiva in due modi:
+  1. **alla prima accensione:** spunta nel form del tecnico + conferma (vale anche per le bozze offline);
+  2. **con il contratto di manutenzione entro la fine del secondo anno** dall'avviamento, con un **codice coupon**. Il cliente può inserirlo quando richiede il piano (il codice viene verificato subito), il tecnico o il master lo può inserire o correggere quando conferma il piano. Il coupon viene consumato alla conferma e non si può riusare.
+- Non attivabile se la manutenzione obbligatoria del primo anno non è stata fatta o se il termine dei due anni è passato.
+- Coupon demo: `BAXI-GB-0001` … `BAXI-GB-0005` (in `SEED.coupon`). Demo: `CH-2023-0310` e `CH-2022-0555` (attivabile), `CH-2024-0091` (attiva dalla prima accensione), `CH-2021-0123` (terminata), `CH-2025-0777` (non attivabile).
+- Area master: la card "Estensioni da approvare" è sostituita da **Piani di manutenzione da confermare**; le scadenze mostrano la Garanzia Baxi.
+- **UX:** errori dei form mostrati accanto al pulsante invece che in un popup; richiesta del piano con un passaggio di conferma (prima partiva con un solo tocco); dopo un'azione la pagina porta al messaggio "Fatto" o al form aperto; focus da tastiera visibile; rispetto di "riduci movimento".
+- **Bug corretti:** `sw.js` era vuoto (la demo non si apriva senza rete); la caldaia demo `CH-2023-0044` aveva un modello Vaillant precompilato; nello storico il cambio proprietario parlava di "contratti del centro".
+- Chiave localStorage `v12`: i dati demo precedenti vengono azzerati.
+
 ## Per passare alla versione reale
 
 1. **Dati e accessi:** sostituire le funzioni in `app.js` con chiamate a Microsoft Dynamics; login aziendale al posto della scelta persona; tutti i controlli di ruolo e tipo di centro vanno applicati **lato server**.
-2. **Regole di business da confermare:** durata delle garanzie e di Baxi Più 10, regola del primo anno, elenchi SCMA ufficiali, soglie e dati reali di Luna Team, testi legali (privacy, consensi).
+2. **Regole di business da confermare:** durata della Garanzia Baxi e termine di attivazione, gestione reale dei coupon (emissione, scadenza, verifica lato server), regola del primo anno, elenchi SCMA ufficiali, soglie e dati reali di Luna Team, testi legali (privacy, consensi).
 3. **Contenuti:** video reali per i codici allarme (oggi segnaposto), contatti reali al posto dei dati demo.
 4. **Traduzioni:** i testi italiani nuovi vanno aggiunti al dizionario di `i18n.js`.
 5. **Email:** l'invio (conferme, certificato, richieste) oggi è simulato a video.

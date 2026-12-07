@@ -51,7 +51,7 @@ function drawDue() {
   const rows = [];
   Object.values(getDb().caldaie).filter(c => c.centro_id === centroId).forEach(c => {
     const pm = prossimaManutenzione(c); if (pm) rows.push({ c, tipo: 'Manutenzione', s: statoScadenza(pm) });
-    (c.estensioni || []).forEach(e => rows.push({ c, tipo: 'Estensione ' + (e.tipo === 'produttore' ? 'Baxi' : 'centro'), s: statoScadenza(e.fine) }));
+    if (c.garanzia_baxi && giorniA(c.garanzia_baxi.fine) >= 0) rows.push({ c, tipo: 'Garanzia Baxi', s: statoScadenza(c.garanzia_baxi.fine) });
   });
   const l = rows.filter(r => r.s.giorni <= 60).sort((a, b) => a.s.giorni - b.s.giorni);
   due.innerHTML = `<div class="card"><h2>Scadenze nei prossimi 60 giorni</h2>` + (l.length ? l.map(r => `<div class="intervento"><span><a href="${BRANDS[r.c.marchio || 'baxi'].page}?id=${encodeURIComponent(r.c.matricola)}">${esc(r.c.matricola)}</a> — ${r.tipo}${r.c.utente ? '<br><small>' + esc(r.c.utente.nome) + '</small>' : ''}</span><span class="chip ${r.s.cls}">${r.s.testo}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna scadenza imminente.</div>`) + `</div>`;
@@ -76,11 +76,9 @@ baxi.addEventListener('click', e => {
   }
 });
 function drawEstReq() {
-  const rows = [];
-  Object.values(getDb().caldaie).filter(c => c.centro_id === centroId).forEach(c => Object.entries(c.richieste_estensione || {}).forEach(([t, r]) => rows.push({ c, t, r })));
-  estreq.innerHTML = `<div class="card"><h2>Estensioni da approvare</h2><p class="count-hint" style="margin-top:0">I contratti si firmano fuori dal portale: l'approvazione definitiva è del master. I tecnici possono solo pre-approvare.</p>` + (rows.length ? rows.map(({ c, t, r }) => `<div class="plan"><div class="data-row"><strong>${esc(c.matricola)}</strong><span class="chip ${r.stato === 'pre-approvata' ? 'ok' : 'warn'}">${r.stato}</span></div><div class="count-hint" style="margin:0 0 8px">${t === 'produttore' ? 'Estensione Baxi' : 'Estensione del centro'} · ${c.utente ? esc(c.utente.nome) : ''} · ${formatData(r.data)}${r.preDa ? '<br>Pre-approvata da ' + esc(r.preDa) : ''}</div><div style="display:flex;gap:10px"><button class="btn btn-primary" style="flex:1" data-ea="ok" data-m="${esc(c.matricola)}" data-t="${t}">Approva definitivamente</button><button class="btn btn-secondary" style="flex:1" data-ea="no" data-m="${esc(c.matricola)}" data-t="${t}">Rifiuta</button></div></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna richiesta di estensione.</div>`) + `</div>`;
+  const cen = getCentro(centroId), rows = Object.values(getDb().caldaie).filter(c => c.centro_id === centroId && c.richiesta_piano);
+  estreq.innerHTML = `<div class="card"><h2>Piani di manutenzione da confermare</h2><p class="count-hint" style="margin-top:0">Richieste dei clienti. Si confermano dalla scheda della caldaia, dove si può aggiungere la Garanzia Baxi con il codice coupon.</p>` + (rows.length ? rows.map(c => { const r = c.richiesta_piano, p = (cen.piani || []).find(x => x.id === r.piano_id); return `<div class="plan"><div class="data-row"><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a><span class="chip warn">${esc(p ? p.nome : r.piano_id)}</span></div><div class="count-hint" style="margin:0">${c.utente ? esc(c.utente.nome) + ' · ' : ''}${formatData(r.data)}${r.coupon ? '<br>Con Garanzia Baxi (coupon ' + esc(r.coupon) + ')' : ''}</div></div>`; }).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna richiesta in attesa.</div>`) + `</div>`;
 }
-estreq.addEventListener('click', e => { const b = e.target.closest('[data-ea]'); if (!b) return; risolviEstensione(b.dataset.m, b.dataset.t, b.dataset.ea === 'ok'); drawEstReq(); drawDue(); drawStats(); drawAudit(); });
 function drawStats() {
   const d = getDb(), bs = Object.values(d.caldaie).filter(c => c.centro_id === centroId && c.stato !== 'rottamata');
   const seg = bs.flatMap(c => c.segnalazioni || []), auto = seg.filter(s => s.stato === 'risolta autonomamente').length, cod = {};
@@ -155,7 +153,7 @@ function draw() {
       <label>Prezzo €/anno (vuoto = su richiesta)</label><input type="text" data-f="prezzo" value="${p.prezzo || ''}">
       <button class="btn btn-secondary btn-block" data-del="${i}" style="margin-top:14px">Elimina</button></div>`).join('') +
     (piani.length < 3 ? '<button class="btn btn-secondary btn-block" id="add">+ Aggiungi configurazione</button>' : '') +
-    `<div class="card"><div class="svc-grid"><label><input type="checkbox" id="prezziToggle" ${cen.mostra_prezzi !== false ? 'checked' : ''}><span>Mostra i prezzi ai clienti (piani ed estensioni). Se disattivato il cliente vede "su richiesta".</span></label></div></div>` +
+    `<div class="card"><div class="svc-grid"><label><input type="checkbox" id="prezziToggle" ${cen.mostra_prezzi !== false ? 'checked' : ''}><span>Mostra i prezzi dei piani ai clienti. Se disattivato il cliente vede "su richiesta".</span></label></div></div>` +
     '<button class="btn btn-secondary btn-block" id="save" style="margin-top:10px">Salva bozza</button><button class="btn btn-primary btn-block" id="pub" style="margin-top:10px">Pubblica piani</button><div class="count-hint" id="msg"></div>';
 }
 main.addEventListener('input', e => {
