@@ -138,6 +138,7 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
 - **UX:** errori dei form mostrati accanto al pulsante invece che in un popup; richiesta del piano con un passaggio di conferma (prima partiva con un solo tocco); dopo un'azione la pagina porta al messaggio "Fatto" o al form aperto; focus da tastiera visibile; rispetto di "riduci movimento".
 - **Bug corretti:** `sw.js` era vuoto (la demo non si apriva senza rete); la caldaia demo `CH-2023-0044` aveva un modello Vaillant precompilato; nello storico il cambio proprietario parlava di "contratti del centro".
 - **Menu allarmi su tutte le caldaie demo:** i modelli preimpostati sono Luna Classic (`CH-2024-0091`, `CH-2021-0123`) o Luna Century (`CH-2022-0555`, `CH-2025-0777`, e `CH-2023-0044` ancora da avviare). Il modello decide i menu (`modelloAllarmi` in `alarmi.js`): una caldaia avviata con un modello senza tabelle usa ancora i vecchi alberi generici. Tolto dalla demo rapida `CH-2023-0310` (doppione).
+- **Traduzioni:** prezzi dei piani in inglese ("/year" e "on request" anche dentro frasi composte); tradotte le descrizioni di esempio nei dati demo.
 - Chiave localStorage `v13`: i dati demo precedenti vengono azzerati.
 
 ## Per passare alla versione reale
