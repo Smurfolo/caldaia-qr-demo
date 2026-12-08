@@ -73,16 +73,23 @@ function pianoAlertHtml(c) {
 }
 function interventoForm(c) {
   const gar = inGaranzia(c), rel = uCtx.rel != null ? (c.segnalazioni || [])[uCtx.rel] : null;
-  const lbl = { S: 'S — Symptom', C: 'C — Componenti', M: 'M — Mode', A: 'A — Action' };
-  const sel = k => `<label for="sc${k}">${lbl[k]}</label><select id="sc${k}"><option value="">— Scegli —</option>${SCMA[k].map(([v, t]) => `<option value="${v}">${v} — ${esc(t)}</option>`).join('')}</select>`;
   return `<div class="card wide"><h2>${rel ? 'Relazione di intervento' : 'Registra intervento'}</h2>${rel ? `<div class="alert warn" style="margin:0 0 12px">Chiusura della segnalazione ${esc(rel.codice || '')} (${formatData(rel.data)})</div>` : ''}<div class="alert info" style="margin:0 0 4px"><div class="data-row"><span class="k">Modello</span><span class="v">${esc(c.tipo)}</span></div><div class="data-row"><span class="k">Matricola</span><span class="v">${esc(c.matricola)}</span></div><div class="data-row"><span class="k">Codice prodotto</span><span class="v">${esc(c.codice_prodotto || '—')}</span></div><div class="data-row"><span class="k">Cliente</span><span class="v">${esc(c.utente.nome)}</span></div></div>
     <label for="intTipo">Tipo di intervento</label><select id="intTipo"><option value="Manutenzione ordinaria">Manutenzione ordinaria</option><option value="Controllo fumi">Controllo fumi</option><option value="Riparazione" ${rel ? 'selected' : ''}>Riparazione</option><option value="Sostituzione ricambi">Sostituzione ricambi</option><option value="Altro">Altro</option></select>
     <div class="count-hint">Registra tutte le manutenzioni: se la manutenzione obbligatoria del primo anno non viene fatta, decade anche la garanzia convenzionale.</div>
     <label for="intData">Data intervento</label><input type="date" id="intData" value="${isoOff(0)}">
-    <label for="intRicambi">Ricambi utilizzati</label><textarea id="intRicambi" rows="3"></textarea><div class="count-hint">Uno per riga. Esempio: 1 × Sonda NTC mandata</div>
-    ${gar ? `<h3>Codici SCMA (intervento in garanzia)</h3><div class="count-hint" style="margin-top:0">Elenchi dimostrativi, da sostituire con i codici SCMA ufficiali.</div>${['S', 'C', 'M', 'A'].map(sel).join('')}` : ''}
+    <h3>Ricambi utilizzati</h3><div class="count-hint" style="margin-top:0">Aggiungi i ricambi uno alla volta dal catalogo (dimostrativo).${gar ? ' Intervento in garanzia: ogni ricambio ha i suoi codici SCMA.' : ''}</div>
+    <div id="ricList"></div>
+    <label for="ricSel">Ricambio</label><select id="ricSel"><option value="">— Scegli dal catalogo —</option>${RICAMBI_DEMO.map(([k, t]) => `<option value="${k}">${k} — ${esc(t)}</option>`).join('')}<option value="__altro">Ricambio non in lista (richiesta straordinaria)</option></select>
+    <div id="ricAltroBox" style="display:none"><label for="ricAltro">Descrizione del ricambio non in lista *</label><input type="text" id="ricAltro" placeholder="es. Raccordo mandata 3/4&quot;"><div class="count-hint">Verrà inviato come richiesta straordinaria.</div></div>
+    <label for="ricQta">Quantità</label><input type="number" id="ricQta" min="1" value="1" style="max-width:120px">
+    <button class="btn btn-secondary btn-block" data-act="ric-add" style="margin-top:10px">+ Aggiungi ricambio</button>
     <label for="intNote">Note</label><textarea id="intNote" rows="3"></textarea>
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-primary" style="flex:1" data-act="int-save">Salva intervento</button><button class="btn btn-secondary" style="flex:1" data-act="int-annulla">Annulla</button></div></div>`;
+}
+const SCMA_LBL = { S: 'S — Symptom', C: 'C — Componenti', M: 'M — Mode', A: 'A — Action' };
+function ricRigaHtml(r, gar) {
+  const sel = (k, def) => `<label>${SCMA_LBL[k]}</label><select data-scma="${k}"><option value="">— Scegli —</option>${SCMA[k].map(([v, t]) => `<option value="${v}"${v === def ? ' selected' : ''}>${v} — ${esc(t)}</option>`).join('')}</select>`;
+  return `<div class="plan ric-row" data-cod="${esc(r.codice)}" data-desc="${esc(r.descrizione)}" data-qta="${r.qta}" data-str="${r.straordinario ? 1 : 0}"><div class="data-row"><strong>${r.qta} × ${r.codice ? esc(r.codice) + ' — ' : ''}${esc(r.descrizione)}</strong><button class="btn btn-secondary" data-act="ric-del" style="padding:4px 10px">Rimuovi</button></div>${r.straordinario ? '<span class="chip warn">Richiesta straordinaria</span>' : ''}${gar ? `<div class="count-hint" style="margin-top:8px">Codici SCMA del ricambio</div>${sel('S', '')}${sel('C', r.comp || '')}${sel('M', '')}${sel('A', r.straordinario ? '' : 'A02')}` : ''}</div>`;
 }
 function rottamataHtml(c) {
   const r = c.rottamazione || {}, s = r.tipo === 'baxi' ? `Sostituita con una nuova caldaia Baxi (${esc(r.matricola)})` : r.tipo === 'altro' ? `Sostituita con: ${esc(r.descrizione)}` : 'Nessuna sostituzione indicata';
@@ -257,14 +264,33 @@ function handleAct(act, b) {
   else if (act === 'sg-presa') aggiornaSegnalazione(matricola, +b.dataset.ix, 'in carico');
   else if (act === 'sg-semplice') { aggiornaSegnalazione(matricola, +b.dataset.ix, 'chiusa', 'Chiusura semplice'); flash = 'Segnalazione chiusa.'; }
   else if (act === 'sg-relazione') { uCtx.rel = +b.dataset.ix; tView = 'intervento'; }
+  else if (act === 'ric-add') {
+    const k = val('ricSel'), q = Math.max(1, parseInt(val('ricQta'), 10) || 1);
+    let r;
+    if (!k) { fail('Scegli un ricambio dal catalogo oppure "Ricambio non in lista".'); return; }
+    if (k === '__altro') { const d = val('ricAltro').trim(); if (!d) { fail('Descrivi il ricambio non in lista.'); return; } r = { codice: '', descrizione: d, qta: q, straordinario: true }; }
+    else { const x = RICAMBI_DEMO.find(z => z[0] === k); r = { codice: x[0], descrizione: x[1], comp: x[2], qta: q, straordinario: false }; }
+    document.getElementById('ricList').insertAdjacentHTML('beforeend', ricRigaHtml(r, inGaranzia(getCaldaia(matricola))));
+    document.getElementById('ricSel').value = ''; document.getElementById('ricAltro').value = ''; document.getElementById('ricQta').value = 1; document.getElementById('ricAltroBox').style.display = 'none';
+    return;
+  }
+  else if (act === 'ric-del') { b.closest('.ric-row').remove(); return; }
   else if (act === 'int-save') {
-    const cc = getCaldaia(matricola), gar = inGaranzia(cc), tipo = val('intTipo'), ric = val('intRicambi').trim();
-    const scma = gar ? { S: val('scS'), C: val('scC'), M: val('scM'), A: val('scA') } : null;
-    if (tipo === 'Sostituzione ricambi' && !ric) { fail('Indica i ricambi utilizzati.'); return; }
-    if (gar && (tipo === 'Riparazione' || tipo === 'Sostituzione ricambi') && !(scma.S && scma.C && scma.M && scma.A)) { fail('Per un intervento in garanzia seleziona i quattro codici SCMA.'); return; }
-    aggiungiIntervento(matricola, { data: val('intData') || isoOff(0), tipo, tecnico: currentTecnico().nome, ricambi: ric, note: val('intNote').trim(), in_garanzia: gar, scma });
+    const cc = getCaldaia(matricola), gar = inGaranzia(cc), tipo = val('intTipo');
+    const ric = [...document.querySelectorAll('#ricList .ric-row')].map(row => {
+      const s = k => row.querySelector(`[data-scma=${k}]`).value;
+      return { codice: row.dataset.cod, descrizione: row.dataset.desc, qta: +row.dataset.qta, straordinario: row.dataset.str === '1', scma: gar ? { S: s('S'), C: s('C'), M: s('M'), A: s('A') } : null };
+    });
+    if (tipo === 'Sostituzione ricambi' && !ric.length) { fail('Aggiungi i ricambi utilizzati.'); return; }
+    if (gar && (tipo === 'Riparazione' || tipo === 'Sostituzione ricambi') && !ric.length) { fail('Per un intervento in garanzia aggiungi almeno un ricambio con i suoi codici SCMA.'); return; }
+    const inc = ric.find(r => r.scma && !(r.scma.S && r.scma.C && r.scma.M && r.scma.A));
+    if (inc) { fail(`Completa i quattro codici SCMA del ricambio "${inc.descrizione}".`); return; }
+    const str = ric.filter(r => r.straordinario);
+    aggiungiIntervento(matricola, { data: val('intData') || isoOff(0), tipo, tecnico: currentTecnico().nome, ricambi: ric, note: val('intNote').trim(), in_garanzia: gar, richiesta_straordinaria: str.length > 0 });
+    str.forEach(r => logAudit(cc.centro_id, 'Richiesta ricambio straordinario', `${r.qta} × ${r.descrizione}`, matricola));
     if (uCtx.rel != null) { aggiornaSegnalazione(matricola, uCtx.rel, 'chiusa', 'Relazione di intervento'); uCtx.rel = null; flash = 'Intervento registrato e segnalazione chiusa.'; }
     else flash = 'Intervento registrato nello storico della caldaia.';
+    if (str.length) flash += ` Inviata richiesta straordinaria per ${str.length === 1 ? '1 ricambio non in lista' : str.length + ' ricambi non in lista'}.`;
     tView = 'home';
   }
   else if (act === 'prop-open') tView = 'proprietario';
@@ -365,7 +391,7 @@ function renderTecnico(caldaia) {
     ${pa0 && pa0.installatore ? `<div class="data-row"><span class="k">Installatore</span><span class="v">${esc(pa0.installatore.ragione)}</span></div>` : ''}${conf ? '<p style="margin:12px 0 0"><span class="chip ok">Dati cliente confermati</span></p>' : '<div class="alert warn"><strong>Dati cliente da confermare.</strong> Finché non vengono confermati le altre operazioni sono bloccate.<button class="btn btn-primary btn-block" data-act="conferma-cliente" style="margin-top:10px">Conferma dati cliente</button></div>'}</div>`;
   if (!conf) return html;
   html += scadenzeHtml(caldaia) + garanziaTecnicoHtml(caldaia);
-  html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi ? '<br><small>Ricambi: ' + esc(i.ricambi).replace(/\n/g, ', ') + '</small>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}${i.scma ? '<br><small>SCMA: ' + esc([i.scma.S, i.scma.C, i.scma.M, i.scma.A].join(' · ')) + '</small>' : ''}${i.in_garanzia ? ' <span class="chip ok">In garanzia</span>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
+  html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi && i.ricambi.length ? '<br><small>Ricambi: ' + esc(ricambiTesto(i.ricambi)) + '</small>' : ''}${i.richiesta_straordinaria ? ' <span class="chip warn">Richiesta straordinaria</span>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}${i.scma ? '<br><small>SCMA: ' + esc([i.scma.S, i.scma.C, i.scma.M, i.scma.A].join(' · ')) + '</small>' : ''}${i.in_garanzia ? ' <span class="chip ok">In garanzia</span>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
   const piani = centro.piani || [], rq = caldaia.richiesta_piano, pa = piani.find(p => p.id === caldaia.piano_attivo), pr = rq && piani.find(p => p.id === rq.piano_id);
   html += `<div class="card"><h2>Piano di manutenzione</h2>` + (pa ? `<span class="chip ok">${esc(pa.nome)} attivo</span><ul class="plain">${descrPiano(pa).map(x => `<li>${x}</li>`).join('')}</ul>`
     : pr ? `<span class="chip warn">Richiesta "${esc(pr.nome)}" del ${formatData(rq.data)}</span>${prefsHtml(rq.prefs)}${idoneitaGaranziaBaxi(caldaia).ok ? `${rq.coupon ? '<div class="alert info">Il cliente ha chiesto anche la <strong>Garanzia Baxi</strong>: verrà attivata con la conferma.</div>' : ''}<div class="svc-grid" style="margin-top:12px"><label><input type="checkbox" id="gbAdd"${rq.coupon ? ' checked' : ''}><span>Aggiungi la Garanzia Baxi al contratto</span></label></div><div id="gbBox" style="display:${rq.coupon ? 'block' : 'none'}"><label for="gbCoupon">Codice coupon *</label><input type="text" id="gbCoupon" placeholder="es. BAXI-GB-0001" autocomplete="off" value="${esc(rq.coupon)}"></div>` : ''}<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" style="flex:1" data-act="conferma-piano">Conferma attivazione</button><button class="btn btn-secondary" style="flex:1" data-act="rifiuta-piano">Rifiuta</button></div>`
@@ -396,6 +422,7 @@ function comprimi(file) {
 function attachHandlers(caldaia) {
   const el = id => document.getElementById(id);
   if (el('gbAdd')) el('gbAdd').addEventListener('change', () => { el('gbBox').style.display = el('gbAdd').checked ? 'block' : 'none'; if (el('gbAdd').checked) el('gbCoupon').focus(); });
+  if (el('ricSel')) el('ricSel').addEventListener('change', () => { const a = el('ricSel').value === '__altro'; el('ricAltroBox').style.display = a ? 'block' : 'none'; if (a) el('ricAltro').focus(); });
   if (el('simOffline')) el('simOffline').addEventListener('change', () => { sessionStorage.setItem('caldaia_sim_offline', el('simOffline').checked ? '1' : '0'); aggiornaBtnOffline(); });
   document.querySelectorAll('select[data-alm]').forEach(sel => sel.addEventListener('change', () => { uCtx.al = sel.value ? { tipo: sel.dataset.alm, code: sel.value } : null; render(); }));
   if (el('iSel')) el('iSel').addEventListener('change', () => { const i = installatoriDelCentro(currentTecnico().centro_id).find(x => x.id === el('iSel').value); if (i) { el('iRag').value = i.ragione; el('iRef').value = i.referente; el('iTel').value = i.telefono; el('iMail').value = i.email || ''; el('iPiva').value = i.piva; } });

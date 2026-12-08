@@ -471,6 +471,21 @@ const SCMA = {
   M: [['M01', 'Guasto elettrico'], ['M02', 'Perdita / trafilamento'], ['M03', 'Ostruzione / incrostazione'], ['M04', 'Usura'], ['M05', 'Blocco meccanico']],
   A: [['A01', 'Riparato in loco'], ['A02', 'Sostituito'], ['A03', 'Regolato / tarato'], ['A04', 'Pulito'], ['A05', 'Reset / aggiornamento software']]
 };
+// Catalogo ricambi DIMOSTRATIVO: [codice, descrizione, componente SCMA suggerito]. Da sostituire con il listino ufficiale.
+const RICAMBI_DEMO = [
+  ['RC-710044', 'Scheda elettronica principale', 'C01'], ['RC-710120', 'Scheda display', 'C01'],
+  ['RC-711250', 'Scambiatore primario', 'C02'], ['RC-711310', 'Scambiatore a piastre sanitario', 'C02'],
+  ['RC-712005', 'Pompa di circolazione', 'C03'], ['RC-712080', 'Valvola gas', 'C04'],
+  ['RC-713016', 'Sonda NTC mandata', 'C05'], ['RC-713017', 'Sonda NTC ritorno', 'C05'], ['RC-713040', 'Sonda NTC sanitario', 'C05'],
+  ['RC-714100', 'Ventilatore', 'C06'], ['RC-715020', 'Elettrodo di accensione e rilevazione', ''],
+  ['RC-715300', 'Motore valvola tre vie', ''], ['RC-715410', 'Pressostato acqua', ''],
+  ['RC-715500', 'Vaso di espansione 8 l', ''], ['RC-715620', 'Kit guarnizioni', '']
+];
+function ricambiTesto(r) {
+  if (!r) return '';
+  if (typeof r === 'string') return r.replace(/\n/g, ', ');
+  return r.map(x => `${x.qta} × ${x.codice ? x.codice + ' ' : ''}${x.descrizione}${x.scma ? ' (' + [x.scma.S, x.scma.C, x.scma.M, x.scma.A].join('·') + ')' : ''}${x.straordinario ? ' [richiesta straordinaria]' : ''}`).join(', ');
+}
 function garanziaConvenzionale(c) {
   if (!c.data_avviamento) return null;
   const fine = addMonths(c.data_avviamento, GARANZIA_CONV_MESI), scad1 = addMonths(c.data_avviamento, 12);
