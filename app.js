@@ -77,7 +77,7 @@ function getDb() {
     return JSON.parse(JSON.stringify(SEED));
   }
   try {
-    return JSON.parse(raw);
+    return migraDb(JSON.parse(raw));
   } catch (e) {
     localStorage.setItem(DB_KEY, JSON.stringify(SEED));
     return JSON.parse(JSON.stringify(SEED));
@@ -302,7 +302,7 @@ function scadenzeHtml(c, centro) {
   const gs = gb && statoScadenza(gb.fine), ext = gb ? `<div class="data-row"><span class="k">Garanzia Baxi</span><span class="v">${formatData(gb.fine)}<br><span class="chip ${gs.cls}">${gs.testo}</span></span></div>` : '';
   return `<div class="card"><h2>Scadenze</h2><div class="data-row"><span class="k">Prossima manutenzione</span><span class="v">${formatData(pm)}<br><span class="chip ${sm.cls}">${sm.testo}</span></span></div>${ext}${avviso}${centro ? `<div class="count-hint" style="margin:14px 0 6px">Per prenotare la manutenzione:</div><div style="display:flex;gap:10px"><button class="btn btn-secondary" style="flex:1" data-act="scrivi-man">Scrivi</button><a class="btn btn-primary" style="flex:1" href="tel:${String(centro.telefono).replace(/\s/g, '')}">Chiama</a></div>` : ''}</div>`;
 }
-function richiediPiano(m, id, prefs, coupon) { mutaCaldaia(m, c => { c.richiesta_piano = { piano_id: id, data: isoOff(0), prefs: prefs || null, coupon: coupon || null }; }); }
+function richiediPiano(m, id, prefs, gb) { mutaCaldaia(m, c => { c.richiesta_piano = { piano_id: id, data: isoOff(0), prefs: prefs || null, gb: !!gb }; }); }
 function rottama(m, info) { mutaCaldaia(m, c => { c.stato = 'rottamata'; c.rottamazione = { data: isoOff(0), ...info }; }); if (info.tipo === 'baxi' && info.matricola) registraMatricole([info.matricola], 'baxi'); }
 function upsertInstallatore(i, centroId) {
   const db = getDb(); db.installatori = db.installatori || [];
@@ -506,18 +506,19 @@ function idoneitaGaranziaBaxi(c) {
   return { ok: true, entro };
 }
 function normCoupon(x) { return String(x || '').trim().toUpperCase().replace(/\s+/g, ''); }
-function verificaCoupon(code) {
+function verificaCoupon(code, centroId) {
   const k = normCoupon(code), db = getDb(), cp = db.coupon || {};
-  if (!k) return { ok: false, msg: 'Inserisci il codice coupon della Garanzia Baxi.' };
-  if (!Object.prototype.hasOwnProperty.call(cp, k)) return { ok: false, msg: 'Codice coupon non valido: controlla di averlo scritto correttamente.' };
-  if (cp[k]) return { ok: false, msg: 'Questo codice coupon è già stato usato.' };
+  if (!k) return { ok: false, msg: 'Scegli un coupon della Garanzia Baxi dall\'elenco.' };
+  if (!Object.prototype.hasOwnProperty.call(cp, k) || cp[k].centro_id !== centroId) return { ok: false, msg: 'Coupon non disponibile per questo centro assistenza.' };
+  if (cp[k].matricola) return { ok: false, msg: 'Questo coupon è già stato usato.' };
   return { ok: true, code: k };
 }
 function attivaGaranziaBaxi(m, canale, coupon) {
   const db = getDb(), c = db.caldaie[m];
   if (!c || !c.data_avviamento || c.garanzia_baxi) return false;
   let k = null;
-  if (canale === 'contratto') { const v = verificaCoupon(coupon); if (!v.ok || !idoneitaGaranziaBaxi(c).ok) return false; k = v.code; db.coupon[k] = m; }
+  if (canale === 'contratto') { const v = verificaCoupon(coupon, c.centro_id); if (!v.ok || !idoneitaGaranziaBaxi(c).ok) return false; k = v.code; Object.assign(db.coupon[k], { matricola: m, data: isoOff(0), da: attore().nome }); }
+  c.richiesta_gb = null;
   c.garanzia_baxi = { nome: GARANZIA_BAXI.nome, inizio: c.data_avviamento, fine: addMonths(c.data_avviamento, GARANZIA_BAXI.mesi), canale, coupon: k, attivata: isoOff(0), da: attore().nome };
   saveDb(db);
   logAudit(c.centro_id, 'Garanzia Baxi attivata', canale === 'contratto' ? 'Con il contratto di manutenzione · coupon ' + k : 'Alla prima accensione', m);
@@ -525,3 +526,34 @@ function attivaGaranziaBaxi(m, canale, coupon) {
 }
 
 SEED.centri.push({ id: 'centro-veneta', nome: 'Termica Veneta', email: CONTATTO.mail, telefono: CONTATTO.tel, cap: '36016', comune: 'Thiene (VI)', lat: 45.7076, lng: 11.4802, tipo: 'CAT', piani: [], piani_pubblicati: false, mostra_prezzi: true });
+
+/* ---- v14: coupon Garanzia Baxi assegnati da Baxi ai centri; il tecnico li sceglie da un elenco ---- */
+// Ogni coupon appartiene a un centro: { centro_id, matricola (null = libero), data, da }
+SEED.coupon = {}; SEED.richieste_coupon = [];
+(function () { let n = 1; [['centro-rossi', 4], ['centro-verdi', 3], ['centro-bianchi', 3], ['centro-veneta', 3]].forEach(([cid, q]) => { for (let i = 0; i < q; i++) SEED.coupon['BAXI-GB-' + String(n++).padStart(4, '0')] = { centro_id: cid, matricola: null, data: null, da: null }; }); })();
+// Converte i dati salvati con il vecchio formato (coupon globali digitati dal cliente)
+function migraDb(db) {
+  const cp = db.coupon || {};
+  if (db.coupon && Object.values(cp).every(v => v && typeof v === 'object')) { db.richieste_coupon = db.richieste_coupon || []; return db; }
+  const nuovo = JSON.parse(JSON.stringify(SEED.coupon));
+  Object.entries(cp).forEach(([k, v]) => { if (typeof v === 'string') nuovo[k] = Object.assign(nuovo[k] || {}, { centro_id: (db.caldaie[v] || {}).centro_id || (nuovo[k] || {}).centro_id || null, matricola: v, data: null, da: null }); });
+  db.coupon = nuovo; db.richieste_coupon = db.richieste_coupon || [];
+  Object.values(db.caldaie || {}).forEach(c => { if (c.richiesta_piano && c.richiesta_piano.coupon) { c.richiesta_piano.gb = true; delete c.richiesta_piano.coupon; } });
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  return db;
+}
+function couponCentro(cid) { return Object.entries(getDb().coupon || {}).filter(([, v]) => v.centro_id === cid).map(([k, v]) => Object.assign({ codice: k }, v)).sort((a, b) => a.codice.localeCompare(b.codice)); }
+function couponLiberi(cid) { return couponCentro(cid).filter(x => !x.matricola); }
+function richiediGaranziaBaxi(m) { mutaCaldaia(m, c => { c.richiesta_gb = { data: isoOff(0) }; }); const c = getCaldaia(m); logAudit(c.centro_id, 'Garanzia Baxi richiesta dal cliente', '', m, c.utente ? c.utente.nome : 'Cliente'); }
+function richiediCouponBaxi(cid, qta) {
+  const db = getDb(); (db.richieste_coupon = db.richieste_coupon || []).push({ id: 'rc' + Date.now(), centro_id: cid, qta, data: isoOff(0), da: attore().nome, stato: 'in attesa' }); saveDb(db);
+  logAudit(cid, 'Coupon Garanzia Baxi richiesti a Baxi', qta + ' coupon');
+}
+// Solo demo: simula Baxi che evade la richiesta assegnando nuovi codici al centro
+function evadiRichiestaCoupon(id) {
+  const db = getDb(), r = (db.richieste_coupon || []).find(x => x.id === id); if (!r || r.stato !== 'in attesa') return;
+  let n = Math.max(0, ...Object.keys(db.coupon).map(k => parseInt(k.replace(/\D/g, ''), 10) || 0));
+  for (let i = 0; i < r.qta; i++) db.coupon['BAXI-GB-' + String(++n).padStart(4, '0')] = { centro_id: r.centro_id, matricola: null, data: null, da: null };
+  r.stato = 'evasa'; r.evasa = isoOff(0); saveDb(db);
+  logAudit(r.centro_id, 'Coupon Garanzia Baxi assegnati da Baxi', r.qta + ' coupon', '', 'Baxi');
+}

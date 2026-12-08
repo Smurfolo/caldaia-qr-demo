@@ -101,16 +101,18 @@ function garanziaUtenteHtml(c, centro) {
   if (gb) { const s = statoScadenza(gb.fine), att = giorniA(gb.fine) >= 0;
     return `<div class="card"><h2>Garanzia Baxi</h2><p style="margin:0 0 8px"><span class="chip ${att ? 'ok' : 'warn'}">${att ? 'Attiva fino al ' + formatData(gb.fine) : 'Terminata il ' + formatData(gb.fine)}</span></p><p class="count-hint" style="margin:0">${gb.canale === 'contratto' ? 'Attivata con il contratto di manutenzione' : 'Attivata alla prima accensione'}. Resta valida solo con la manutenzione annuale.</p></div>`; }
   const id = idoneitaGaranziaBaxi(c);
-  if (id.ok && c.richiesta_piano && c.richiesta_piano.coupon) return `<div class="card"><h2>Garanzia Baxi</h2><p style="margin:0"><span class="chip warn">Richiesta con il piano di manutenzione</span></p><p class="count-hint" style="margin:8px 0 0">Si attiva quando il centro conferma il contratto.</p></div>`;
+  if (id.ok && c.richiesta_gb) return `<div class="card"><h2>Garanzia Baxi</h2><p style="margin:0"><span class="chip warn">Richiesta inviata il ${formatData(c.richiesta_gb.data)}</span></p><p class="count-hint" style="margin:8px 0 0">Il centro assistenza la attiverà a breve.</p></div>`;
+  if (id.ok && c.piano_attivo) return `<div class="card"><h2>Garanzia Baxi</h2><p class="lede" style="margin:0 0 12px">Ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale. Puoi richiederla entro il ${formatData(id.entro)}: la attiva il tuo centro assistenza.</p><button class="btn btn-primary btn-block" data-act="gb-richiedi">Richiedi l'attivazione</button></div>`;
+  if (id.ok && c.richiesta_piano && (c.richiesta_piano.gb || c.richiesta_piano.coupon)) return `<div class="card"><h2>Garanzia Baxi</h2><p style="margin:0"><span class="chip warn">Richiesta con il piano di manutenzione</span></p><p class="count-hint" style="margin:8px 0 0">Si attiva quando il centro conferma il contratto.</p></div>`;
   if (!id.ok) return id.entro ? `<div class="card"><h2>Garanzia Baxi</h2><p class="count-hint" style="margin:0">${id.motivo}</p></div>` : '';
-  return `<div class="card"><h2>Garanzia Baxi</h2><p class="lede" style="margin:0">Ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale. Puoi aggiungerla quando scegli un piano di manutenzione, entro il ${formatData(id.entro)}: ti servirà il codice coupon.</p></div>`;
+  return `<div class="card"><h2>Garanzia Baxi</h2><p class="lede" style="margin:0">Ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale. Puoi richiederla quando scegli un piano di manutenzione, entro il ${formatData(id.entro)}.</p></div>`;
 }
 function pianoConfermaView(c, centro, back) {
   const p = (centro.piani || []).find(x => x.id === uCtx.pianoSel); if (!p) return back;
   const id = idoneitaGaranziaBaxi(c);
   return `<div class="card wide"><h2>Richiedi il piano ${esc(p.nome)}</h2><p class="lede">${esc(centro.nome)} · ${euro(p.prezzo)}</p><ul class="plain">${descrPiano(p).map(x => `<li>${x}</li>`).join('')}</ul>` +
-    (id.ok ? `<h3>Garanzia Baxi</h3><div class="svc-grid"><label><input type="checkbox" id="gbAdd"><span>Aggiungi la Garanzia Baxi al contratto: ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento</span></label></div>
-      <div id="gbBox" style="display:none"><label for="gbCoupon">Codice coupon *</label><input type="text" id="gbCoupon" placeholder="es. BAXI-GB-0001" autocomplete="off"><div class="count-hint">Il codice viene verificato ora e usato quando il centro conferma il contratto. Attivabile fino al ${formatData(id.entro)}.</div></div>` : '') +
+    (id.ok ? `<h3>Garanzia Baxi</h3><div class="svc-grid"><label><input type="checkbox" id="gbAdd"><span>Richiedi anche la Garanzia Baxi: ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento</span></label></div>
+      <div class="count-hint">La attiva il centro assistenza quando conferma il contratto. Richiedibile fino al ${formatData(id.entro)}.</div>` : '') +
     `<p class="count-hint" style="margin:14px 0 0">Il centro assistenza riceve la richiesta e la conferma. Riceverai una email con l'esito (demo).</p>
     <button class="btn btn-primary btn-block" data-act="piano-invia" style="margin-top:14px">Invia richiesta</button>${back}</div>`;
 }
@@ -198,7 +200,7 @@ function renderUtente(caldaia) {
   html += semaforoHtml(caldaia) + scadenzeHtml(caldaia, centro) + garanziaUtenteHtml(caldaia, centro);
   const piani = centro.piani || [], pa = piani.find(p => p.id === caldaia.piano_attivo), rqp = caldaia.richiesta_piano, pr = rqp && piani.find(p => p.id === rqp.piano_id);
   if (pa) html += `<div class="card"><h2>Il tuo piano di manutenzione</h2><span class="chip ok">${esc(pa.nome)} attivo</span><ul class="plain">${descrPiano(pa).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
-  else if (pr) html += `<div class="card"><h2>Piano di manutenzione</h2><span class="chip warn">Richiesta "${esc(pr.nome)}" in attesa di conferma</span>${rqp.coupon ? '<p class="count-hint">Con Garanzia Baxi (coupon ' + esc(rqp.coupon) + ')</p>' : ''}${prefsHtml(rqp.prefs)}${MAILMSG}</div>`;
+  else if (pr) html += `<div class="card"><h2>Piano di manutenzione</h2><span class="chip warn">Richiesta "${esc(pr.nome)}" in attesa di conferma</span>${rqp.gb || rqp.coupon ? '<p class="count-hint">Con Garanzia Baxi richiesta</p>' : ''}${prefsHtml(rqp.prefs)}${MAILMSG}</div>`;
   else if (piani.length && centro.piani_pubblicati) html += `<div class="card"><h2>Piani di manutenzione</h2><button class="btn btn-primary btn-block" data-act="quiz" style="margin-bottom:12px">Scopri il piano più adatto alle tue esigenze</button>${piani.map(p => pianoCard(p)).join('')}</div>`;
   return html;
 }
@@ -207,7 +209,7 @@ function handleAct(act, b) {
   const val = id => (document.getElementById(id) || {}).value || '';
   const chk = n => { const x = document.querySelector(`input[name=${n}]:checked`); return x ? x.value : ''; };
   const A = uCtx.code && ALBERI[uCtx.code];
-  const OPS = ['conferma-piano', 'rifiuta-piano', 'rottama-open', 'rottama-conferma', 'prop-open', 'prop-conferma', 'int-open', 'int-save', 'sg-presa', 'sg-semplice', 'sg-relazione'];
+  const OPS = ['conferma-piano', 'rifiuta-piano', 'rottama-open', 'rottama-conferma', 'prop-open', 'prop-conferma', 'int-open', 'int-save', 'sg-presa', 'sg-semplice', 'sg-relazione', 'gb-attiva'];
   if (OPS.includes(act) && mode === 'tecnico') { const cc = getCaldaia(matricola); if (cc && cc.cliente_confermato === false) { fail('Conferma prima i dati del cliente: finché non sono confermati le altre operazioni sono bloccate.'); return; } }
   if (act === 'info') { const x = document.getElementById('infoBox'); x.style.display = x.style.display === 'none' ? 'block' : 'none'; return; }
   if (act === 'home') { uView = 'home'; uCtx.al = null; uCtx.sc = null; uCtx.mail = null; uCtx.rel = null; }
@@ -225,17 +227,23 @@ function handleAct(act, b) {
   else if (act === 'quiz-go') { uCtx.q = { man: chk('qMan'), giorno: val('qGiorno'), fascia: val('qFascia'), urg: chk('qUrg'), alt: chk('qUrg') === '48h' ? [...document.querySelectorAll('input[name=qAlt]:checked')].map(x => x.value) : [], dom: chk('qDom') === 'si', ricambi: chk('qRic') === 'si' }; uView = 'quiz-ris'; }
   else if (act === 'piano') { uCtx.pianoSel = b.dataset.id; uView = 'piano-conferma'; }
   else if (act === 'piano-invia') {
-    let cp = null;
-    if (document.getElementById('gbAdd') && document.getElementById('gbAdd').checked) { const v = verificaCoupon(val('gbCoupon')); if (!v.ok) { fail(v.msg); return; } cp = v.code; }
-    richiediPiano(matricola, uCtx.pianoSel, uCtx.q || null, cp); uCtx.pianoSel = null; uView = 'home';
+    const gbReq = !!(document.getElementById('gbAdd') && document.getElementById('gbAdd').checked);
+    richiediPiano(matricola, uCtx.pianoSel, uCtx.q || null, gbReq); uCtx.pianoSel = null; uView = 'home';
   }
   else if (act === 'conferma-piano') {
     const add = document.getElementById('gbAdd');
     let cp = null;
-    if (add && add.checked) { const v = verificaCoupon(val('gbCoupon')); if (!v.ok) { fail(v.msg); return; } cp = v.code; }
+    if (add && add.checked) { const v = verificaCoupon(val('gbCoupon'), getCaldaia(matricola).centro_id); if (!v.ok) { fail(v.msg); return; } cp = v.code; }
     decidiPiano(matricola, true);
     if (cp) attivaGaranziaBaxi(matricola, 'contratto', cp);
     flash = cp ? 'Piano di manutenzione confermato e Garanzia Baxi attivata.' : 'Piano di manutenzione confermato.';
+  }
+  else if (act === 'gb-richiedi') richiediGaranziaBaxi(matricola);
+  else if (act === 'gb-attiva') {
+    const cc = getCaldaia(matricola), v = verificaCoupon(val('gbCouponT'), cc.centro_id);
+    if (!v.ok) { fail(v.msg); return; }
+    if (!attivaGaranziaBaxi(matricola, 'contratto', v.code)) { fail('Garanzia Baxi non attivabile su questa caldaia.'); return; }
+    flash = `Garanzia Baxi attivata con il coupon ${v.code}.`;
   }
   else if (act === 'rifiuta-piano') { decidiPiano(matricola, false); flash = 'Richiesta del piano rifiutata.'; }
   else if (act === 'guasto') uView = 'guasto';
@@ -301,7 +309,7 @@ function handleAct(act, b) {
     if (!g('pVer').checked) { fail('Verifica il passaggio di proprietà (atto, contratto o dichiarazione firmata) prima di procedere.'); return; }
     if (!g('pPriv').checked) { fail('Serve il consenso del nuovo proprietario al trattamento dei dati.'); return; }
     cambioProprietario(matricola, { nome: val('pNome').trim(), telefono: val('pTel').trim(), email: val('pMail').trim(), posizione: val('pInd').trim(), data: val('pData'), privacy: true, marketing: g('pMkt').checked, manteniContratti: g('pTieni').checked, operatore: currentTecnico().nome });
-    flash = 'Cambio proprietario registrato. I dati del precedente proprietario sono archiviati. Mail inviata al nuovo proprietario per l\'accesso e al precedente per informarlo (demo).';
+    flash = 'Cambio proprietario registrato: da ora il riferimento del centro per questa caldaia è il nuovo proprietario. Mail inviata al nuovo proprietario con i riferimenti del centro e al precedente per informarlo (demo).';
     tView = 'home';
   }
   else if (act === 'rottama-open') tView = 'rottama';
@@ -357,7 +365,7 @@ function primaAccensioneForm(centro, centroLoggato) {
     <input type="file" id="fFoto" accept="image/*" multiple><div class="foto-grid" id="fotoPrev"></div><div class="count-hint">Fino a 6 foto (targhetta, installazione, scarichi…).</div>
     ${rqA.privacy ? '' : `<h3>Consenso del cliente</h3><div class="svc-grid"><label><input type="checkbox" id="cPrivT"><span>Il cliente ha letto l'<a href="#">informativa privacy</a> e acconsente al trattamento dei dati *</span></label><label><input type="checkbox" id="cMktT"><span>Comunicazioni commerciali (facoltativo)</span></label></div>`}
     <h3>Garanzia Baxi</h3>
-    <div class="svc-grid"><label><input type="checkbox" id="cGB"><span>Attiva la Garanzia Baxi: ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale</span></label></div><div class="count-hint">Se non la attivi ora, il cliente potrà aggiungerla al contratto di manutenzione entro la fine del secondo anno, con un codice coupon.</div>
+    <div class="svc-grid"><label><input type="checkbox" id="cGB"><span>Attiva la Garanzia Baxi: ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale</span></label></div><div class="count-hint">Se non la attivi ora, il cliente potrà richiederla con il contratto di manutenzione entro la fine del secondo anno: la attiverà il centro con uno dei suoi coupon.</div>
     <h3>Firma del cliente</h3>
     <canvas class="sig" id="sigPad" width="600" height="180"></canvas><button class="btn btn-secondary" id="sigClear" style="margin-top:8px">Cancella firma</button>
     <div class="hint" id="offNote" style="display:none">Sei offline: la prima accensione verrà salvata come bozza firmata sul dispositivo. Dopo la firma non sarà più modificabile e potrai inviarla quando torna la rete.</div>
@@ -367,7 +375,13 @@ function garanziaTecnicoHtml(c) {
   const gb = c.garanzia_baxi;
   if (gb) return `<div class="card"><h2>Garanzia Baxi</h2><div class="data-row"><span class="k">Copertura</span><span class="v">${formatData(gb.inizio)} → ${formatData(gb.fine)}</span></div><div class="data-row"><span class="k">Attivata</span><span class="v">${gb.canale === 'contratto' ? 'Con il contratto · coupon ' + esc(gb.coupon) : 'Alla prima accensione'}</span></div></div>`;
   const id = idoneitaGaranziaBaxi(c);
-  return `<div class="card"><h2>Garanzia Baxi</h2><p class="count-hint" style="margin:0">${id.ok ? `Non attiva. Si può aggiungere confermando un contratto di manutenzione, con codice coupon, entro il ${formatData(id.entro)}.` : esc(id.motivo)}</p></div>`;
+  if (id.ok && c.piano_attivo) return `<div class="card"><h2>Garanzia Baxi</h2>${c.richiesta_gb ? `<div class="alert info" style="margin:0 0 8px"><strong>Il cliente ha richiesto l'attivazione</strong> il ${formatData(c.richiesta_gb.data)}.</div>` : ''}<p class="count-hint" style="margin:0">Non attiva. Attivabile entro il ${formatData(id.entro)} scegliendo uno dei coupon del centro.</p>${couponSelectHtml(c.centro_id, 'gbCouponT')}${couponLiberi(c.centro_id).length ? '<button class="btn btn-primary btn-block" data-act="gb-attiva" style="margin-top:12px">Attiva Garanzia Baxi</button>' : ''}</div>`;
+  return `<div class="card"><h2>Garanzia Baxi</h2><p class="count-hint" style="margin:0">${id.ok ? `Non attiva. Si attiva con un contratto di manutenzione, scegliendo uno dei coupon del centro, entro il ${formatData(id.entro)}.` : esc(id.motivo)}</p></div>`;
+}
+function couponSelectHtml(cid, id) {
+  const l = couponLiberi(cid);
+  if (!l.length) return '<div class="alert warn" style="margin:10px 0 0">Nessun coupon disponibile: chiedi al master del centro di richiederne altri a Baxi.</div>';
+  return `<label for="${id}">Coupon *</label><select id="${id}"><option value="">— Scegli un coupon —</option>${l.map(x => `<option value="${esc(x.codice)}">${esc(x.codice)}</option>`).join('')}</select><div class="count-hint">${l.length === 1 ? '1 coupon disponibile' : l.length + ' coupon disponibili'}. Il coupon usato viene tolto dall'elenco.</div>`;
 }
 function renderTecnico(caldaia) {
   const tecnico = currentTecnico(), centroLoggato = tecnico.centro_id, centro = getCentro(centroLoggato);
@@ -394,7 +408,7 @@ function renderTecnico(caldaia) {
   html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi && i.ricambi.length ? '<br><small>Ricambi: ' + esc(ricambiTesto(i.ricambi)) + '</small>' : ''}${i.richiesta_straordinaria ? ' <span class="chip warn">Richiesta straordinaria</span>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}${i.scma ? '<br><small>SCMA: ' + esc([i.scma.S, i.scma.C, i.scma.M, i.scma.A].join(' · ')) + '</small>' : ''}${i.in_garanzia ? ' <span class="chip ok">In garanzia</span>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
   const piani = centro.piani || [], rq = caldaia.richiesta_piano, pa = piani.find(p => p.id === caldaia.piano_attivo), pr = rq && piani.find(p => p.id === rq.piano_id);
   html += `<div class="card"><h2>Piano di manutenzione</h2>` + (pa ? `<span class="chip ok">${esc(pa.nome)} attivo</span><ul class="plain">${descrPiano(pa).map(x => `<li>${x}</li>`).join('')}</ul>`
-    : pr ? `<span class="chip warn">Richiesta "${esc(pr.nome)}" del ${formatData(rq.data)}</span>${prefsHtml(rq.prefs)}${idoneitaGaranziaBaxi(caldaia).ok ? `${rq.coupon ? '<div class="alert info">Il cliente ha chiesto anche la <strong>Garanzia Baxi</strong>: verrà attivata con la conferma.</div>' : ''}<div class="svc-grid" style="margin-top:12px"><label><input type="checkbox" id="gbAdd"${rq.coupon ? ' checked' : ''}><span>Aggiungi la Garanzia Baxi al contratto</span></label></div><div id="gbBox" style="display:${rq.coupon ? 'block' : 'none'}"><label for="gbCoupon">Codice coupon *</label><input type="text" id="gbCoupon" placeholder="es. BAXI-GB-0001" autocomplete="off" value="${esc(rq.coupon)}"></div>` : ''}<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" style="flex:1" data-act="conferma-piano">Conferma attivazione</button><button class="btn btn-secondary" style="flex:1" data-act="rifiuta-piano">Rifiuta</button></div>`
+    : pr ? `<span class="chip warn">Richiesta "${esc(pr.nome)}" del ${formatData(rq.data)}</span>${prefsHtml(rq.prefs)}${idoneitaGaranziaBaxi(caldaia).ok ? `${rq.gb || rq.coupon ? '<div class="alert info">Il cliente ha chiesto anche la <strong>Garanzia Baxi</strong>: scegli il coupon da usare.</div>' : ''}<div class="svc-grid" style="margin-top:12px"><label><input type="checkbox" id="gbAdd"${rq.gb || rq.coupon ? ' checked' : ''}><span>Aggiungi la Garanzia Baxi al contratto</span></label></div><div id="gbBox" style="display:${rq.gb || rq.coupon ? 'block' : 'none'}">${couponSelectHtml(caldaia.centro_id, 'gbCoupon')}</div>` : ''}<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" style="flex:1" data-act="conferma-piano">Conferma attivazione</button><button class="btn btn-secondary" style="flex:1" data-act="rifiuta-piano">Rifiuta</button></div>`
     : `<p class="lede" style="margin:0">Nessun piano attivo né richieste in attesa.</p>`) + `</div>`;
   const seg = (caldaia.segnalazioni || []).slice().reverse();
   html += `<div class="card"><h2>Segnalazioni guasto</h2>` + (seg.length ? seg.map(g => `<div class="intervento"><span>${esc(g.codice)} — ${esc(g.stato)}${g.descrizione ? '<br><small>' + esc(g.descrizione) + '</small>' : ''}${g.contatto ? '<br><small>Tel. ' + esc(g.contatto) + '</small>' : ''}${g.nome ? '<br><small>' + esc(g.nome) + ' · ' + esc(g.email || '') + '</small>' : ''}${g.diverso ? '<br><small class="mail-warn">Richiedente diverso dal proprietario</small>' : ''}</span><span class="data">${formatData(g.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna segnalazione.</div>`) + `</div>`;
@@ -405,8 +419,8 @@ function renderTecnico(caldaia) {
     <label for="rDesc">Marca e modello</label><input type="text" id="rDesc" placeholder="es. Vaillant ecoTEC Plus 24 kW"><div class="count-hint">Esempio: Vaillant ecoTEC Plus 24 kW</div>
     <label for="rInst">Installatore (dalla tua lista)</label><select id="rInst"><option value="">— Nessuno / non so —</option>${installatoriDelCentro(centroLoggato).map(i => `<option value="${i.id}">${esc(i.referente)} — ${esc(i.ragione)}</option>`).join('')}</select>
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-primary" style="flex:1" data-act="rottama-conferma">Conferma rottamazione</button><button class="btn btn-secondary" style="flex:1" data-act="rottama-annulla">Annulla</button></div></div>`;
-  else if (tView === 'proprietario') html += `<div class="card wide"><h2>Cambio proprietario</h2><p class="lede">Solo il centro assistenza può registrare il passaggio: raccogli i dati e i consensi del nuovo proprietario.</p>
-    <div class="alert warn"><strong>Cosa succede</strong><ul class="plain"><li>I dati del proprietario attuale vengono archiviati al centro e non saranno più visibili al nuovo.</li><li>Lo storico tecnico (interventi, Garanzia Baxi) resta alla caldaia.</li><li>Le richieste aperte sono annullate; le segnalazioni passate restano senza dati di contatto.</li><li>Il piano di manutenzione resta solo se lo confermi qui sotto.</li><li>Il precedente proprietario perde l'accesso e viene avvisato; il nuovo riceve l'invito (demo).</li></ul></div>
+  else if (tView === 'proprietario') html += `<div class="card wide"><h2>Cambio proprietario</h2><p class="lede">Solo il centro assistenza può registrare il cambio proprietario: raccogli i dati e i consensi del nuovo proprietario.</p>
+    <div class="alert warn"><strong>Cosa succede</strong><ul class="plain"><li>Cambia il riferimento del centro assistenza: da ora contatterai, e sarai contattato da, il nuovo proprietario.</li><li>I contatti del precedente proprietario non vengono più usati e restano solo nello storico interno del centro.</li><li>La pagina della caldaia (QR) non cambia: chiunque la apra vede le stesse informazioni tecniche, senza dati personali.</li><li>Lo storico tecnico (interventi, Garanzia Baxi) resta alla caldaia.</li><li>Le richieste aperte sono annullate; le segnalazioni passate restano senza dati di contatto.</li><li>Il piano di manutenzione resta solo se lo confermi qui sotto.</li><li>Il nuovo proprietario riceve una mail con i riferimenti del centro; il precedente viene avvisato (demo).</li></ul></div>
     <h3>Nuovo proprietario</h3><label for="pNome">Nome e cognome *</label><input type="text" id="pNome"><div class="field-row"><div><label for="pTel">Telefono *</label><input type="text" id="pTel"></div><div><label for="pMail">Email</label><input type="text" id="pMail"></div></div>
     <label for="pInd">Indirizzo dell'impianto</label><input type="text" id="pInd" value="${esc(caldaia.utente && caldaia.utente.posizione)}"><label for="pData">Data del passaggio *</label><input type="date" id="pData" value="${isoOff(0)}">
     <div class="svc-grid" style="margin-top:14px"><label><input type="checkbox" id="pVer"><span>Ho verificato il passaggio di proprietà (atto, contratto o dichiarazione firmata) *</span></label><label><input type="checkbox" id="pPriv"><span>Il nuovo proprietario ha letto l'<a href="#">informativa privacy</a> e acconsente al trattamento dei dati *</span></label><label><input type="checkbox" id="pMkt"><span>Comunicazioni commerciali (facoltativo)</span></label><label><input type="checkbox" id="pTieni"><span>Mantieni attivo il piano di manutenzione</span></label></div>
@@ -421,7 +435,7 @@ function comprimi(file) {
 }
 function attachHandlers(caldaia) {
   const el = id => document.getElementById(id);
-  if (el('gbAdd')) el('gbAdd').addEventListener('change', () => { el('gbBox').style.display = el('gbAdd').checked ? 'block' : 'none'; if (el('gbAdd').checked) el('gbCoupon').focus(); });
+  if (el('gbAdd')) el('gbAdd').addEventListener('change', () => { el('gbBox').style.display = el('gbAdd').checked ? 'block' : 'none'; if (el('gbAdd').checked && el('gbCoupon')) el('gbCoupon').focus(); });
   if (el('ricSel')) el('ricSel').addEventListener('change', () => { const a = el('ricSel').value === '__altro'; el('ricAltroBox').style.display = a ? 'block' : 'none'; if (a) el('ricAltro').focus(); });
   if (el('simOffline')) el('simOffline').addEventListener('change', () => { sessionStorage.setItem('caldaia_sim_offline', el('simOffline').checked ? '1' : '0'); aggiornaBtnOffline(); });
   document.querySelectorAll('select[data-alm]').forEach(sel => sel.addEventListener('change', () => { uCtx.al = sel.value ? { tipo: sel.dataset.alm, code: sel.value } : null; render(); }));

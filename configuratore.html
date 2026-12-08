@@ -17,6 +17,7 @@
   <div class="desk">
 <div id="reqs"></div>
   <div id="estreq"></div>
+  <div id="coupon"></div>
   <div id="segn"></div>
   <div id="due"></div>
   <div id="stats"></div>
@@ -32,15 +33,16 @@
 if (!currentStaff()) { location.replace('login.html?next=configuratore.html'); throw new Error('redirect'); }
 renderAuthBox(document.getElementById('authBox'));
 const who = { value: currentStaff().id }, main = document.getElementById('main'), team = document.getElementById('team'), reqs = document.getElementById('reqs'), inst = document.getElementById('inst'), segn = document.getElementById('segn'), estreq = document.getElementById('estreq'), stats = document.getElementById('stats'), baxi = document.getElementById('baxi'), audit = document.getElementById('audit'), due = document.getElementById('due');
+const cpn = document.getElementById('coupon');
 const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 let piani = [], centroId = null;
 
 function load() {
   const t = getDb().tecnici.find(x => x.id === who.value);
-  if (t.ruolo !== 'master') { team.innerHTML = reqs.innerHTML = due.innerHTML = inst.innerHTML = segn.innerHTML = estreq.innerHTML = stats.innerHTML = baxi.innerHTML = audit.innerHTML = ''; main.innerHTML = '<div class="card empty-state">Il configuratore è riservato ai master del centro.</div>'; return; }
+  if (t.ruolo !== 'master') { team.innerHTML = reqs.innerHTML = due.innerHTML = inst.innerHTML = segn.innerHTML = estreq.innerHTML = cpn.innerHTML = stats.innerHTML = baxi.innerHTML = audit.innerHTML = ''; main.innerHTML = '<div class="card empty-state">Il configuratore è riservato ai master del centro.</div>'; return; }
   centroId = t.centro_id;
   piani = JSON.parse(JSON.stringify(getCentro(centroId).piani || []));
-  draw(); drawTeam(); drawReqs(); drawDue(); drawSegn(); drawInst(); drawEstReq(); drawStats(); drawBaxi(); drawAudit();
+  draw(); drawTeam(); drawReqs(); drawDue(); drawSegn(); drawInst(); drawEstReq(); drawCoupon(); drawStats(); drawBaxi(); drawAudit();
 }
 function drawReqs() {
   const l = (getDb().richieste_avvio || []).filter(r => r.centro_id === centroId).reverse().sort((a, b) => ((b.da_installatore && b.stato === 'in attesa') ? 1 : 0) - ((a.da_installatore && a.stato === 'in attesa') ? 1 : 0)), cls = { 'in attesa': 'warn', accettata: 'ok', completata: 'ok', rifiutata: 'warn' };
@@ -77,8 +79,25 @@ baxi.addEventListener('click', e => {
 });
 function drawEstReq() {
   const cen = getCentro(centroId), rows = Object.values(getDb().caldaie).filter(c => c.centro_id === centroId && c.richiesta_piano);
-  estreq.innerHTML = `<div class="card"><h2>Piani di manutenzione da confermare</h2><p class="count-hint" style="margin-top:0">Richieste dei clienti. Si confermano dalla scheda della caldaia, dove si può aggiungere la Garanzia Baxi con il codice coupon.</p>` + (rows.length ? rows.map(c => { const r = c.richiesta_piano, p = (cen.piani || []).find(x => x.id === r.piano_id); return `<div class="plan"><div class="data-row"><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a><span class="chip warn">${esc(p ? p.nome : r.piano_id)}</span></div><div class="count-hint" style="margin:0">${c.utente ? esc(c.utente.nome) + ' · ' : ''}${formatData(r.data)}${r.coupon ? '<br>Con Garanzia Baxi (coupon ' + esc(r.coupon) + ')' : ''}</div></div>`; }).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna richiesta in attesa.</div>`) + `</div>`;
+  estreq.innerHTML = `<div class="card"><h2>Piani di manutenzione da confermare</h2><p class="count-hint" style="margin-top:0">Richieste dei clienti. Si confermano dalla scheda della caldaia, dove si può aggiungere la Garanzia Baxi scegliendo uno dei coupon del centro.</p>` + (rows.length ? rows.map(c => { const r = c.richiesta_piano, p = (cen.piani || []).find(x => x.id === r.piano_id); return `<div class="plan"><div class="data-row"><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a><span class="chip warn">${esc(p ? p.nome : r.piano_id)}</span></div><div class="count-hint" style="margin:0">${c.utente ? esc(c.utente.nome) + ' · ' : ''}${formatData(r.data)}${r.gb || r.coupon ? '<br>Con Garanzia Baxi richiesta' : ''}</div></div>`; }).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna richiesta in attesa.</div>`) + `</div>`;
 }
+function drawCoupon() {
+  const all = couponCentro(centroId), lib = all.filter(x => !x.matricola), us = all.filter(x => x.matricola).sort((a, b) => String(b.data || '').localeCompare(String(a.data || ''))), d = getDb();
+  const rq = (d.richieste_coupon || []).filter(r => r.centro_id === centroId).slice().reverse();
+  const gbReq = Object.values(d.caldaie).filter(c => c.centro_id === centroId && c.richiesta_gb && !c.garanzia_baxi);
+  const link = m => `<a href="${BRANDS[(d.caldaie[m] || {}).marchio || 'baxi'].page}?id=${encodeURIComponent(m)}">${esc(m)}</a>`;
+  cpn.innerHTML = `<div class="card"><h2>Coupon Garanzia Baxi</h2><div class="stat-grid"><div><b>${lib.length}</b><span>coupon liberi</span></div><div><b>${us.length}</b><span>coupon associati</span></div></div>` +
+    (lib.length <= 2 ? `<div class="alert warn">${lib.length ? 'Stanno finendo i coupon liberi.' : 'Nessun coupon libero: i tecnici non possono attivare la Garanzia Baxi.'}</div>` : '') +
+    (gbReq.length ? `<h3>Attivazioni richieste dai clienti</h3>` + gbReq.map(c => `<div class="intervento"><span>${link(c.matricola)}${c.utente ? '<br><small>' + esc(c.utente.nome) + '</small>' : ''}</span><span class="data">${formatData(c.richiesta_gb.data)}</span></div>`).join('') : '') +
+    `<h3>Coupon associati</h3>` + (us.length ? us.map(x => `<div class="intervento"><span><strong>${esc(x.codice)}</strong> — ${link(x.matricola)}${x.da ? '<br><small>' + esc(x.da) + '</small>' : ''}</span><span class="data">${x.data ? formatData(x.data) : '—'}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun coupon ancora associato.</div>`) +
+    (rq.length ? `<h3>Richieste a Baxi</h3>` + rq.map(r => `<div class="intervento"><span>${r.qta} coupon · ${esc(r.da)}<br><span class="chip ${r.stato === 'evasa' ? 'ok' : 'warn'}">${r.stato === 'evasa' ? 'Assegnati il ' + formatData(r.evasa) : 'In attesa di Baxi'}</span>${r.stato === 'evasa' ? '' : `<br><button class="btn btn-secondary" data-cpev="${r.id}" style="margin-top:6px;padding:4px 10px">Simula assegnazione da Baxi (demo)</button>`}</span><span class="data">${formatData(r.data)}</span></div>`).join('') : '') +
+    `<div class="field-row" style="margin-top:14px;align-items:end"><div><label for="cpQta">Quantità</label><select id="cpQta"><option>5</option><option selected>10</option><option>20</option><option>50</option></select></div><div><button class="btn btn-primary btn-block" data-cpreq="1">Richiedi altri coupon a Baxi</button></div></div><p class="count-hint" id="cpMsg"></p></div>`;
+}
+cpn.addEventListener('click', e => {
+  const b = e.target.closest('[data-cpreq],[data-cpev]'); if (!b) return;
+  if (b.dataset.cpreq) { const q = +document.getElementById('cpQta').value; richiediCouponBaxi(centroId, q); drawCoupon(); drawAudit(); document.getElementById('cpMsg').textContent = `Richiesta di ${q} coupon inviata a Baxi.`; }
+  else { evadiRichiestaCoupon(b.dataset.cpev); drawCoupon(); drawAudit(); }
+});
 function drawStats() {
   const d = getDb(), bs = Object.values(d.caldaie).filter(c => c.centro_id === centroId && c.stato !== 'rottamata');
   const seg = bs.flatMap(c => c.segnalazioni || []), auto = seg.filter(s => s.stato === 'risolta autonomamente').length, cod = {};
