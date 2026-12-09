@@ -1,6 +1,6 @@
 /* Service worker: rete prima, cache come riserva, così la demo si apre anche senza rete
    (le prime accensioni offline vengono salvate come bozze firmate). */
-const CACHE = 'caldaia-v14';
+const CACHE = 'caldaia-v15';
 const FILES = ['index.html', 'caldaia.html', 'login.html', 'staff.html', 'configuratore.html', 'installatore.html', 'etichette.html', 'guide.html',
   'style.css', 'app.js', 'caldaia.js', 'alarmi.js', 'i18n.js', 'theme.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

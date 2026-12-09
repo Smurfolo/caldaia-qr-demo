@@ -84,6 +84,9 @@ function interventoForm(c) {
     <label for="ricQta">Quantità</label><input type="number" id="ricQta" min="1" value="1" style="max-width:120px">
     <button class="btn btn-secondary btn-block" data-act="ric-add" style="margin-top:10px">+ Aggiungi ricambio</button>
     <label for="intNote">Note</label><textarea id="intNote" rows="3"></textarea>
+    <h3>Firma del cliente</h3><div class="count-hint" style="margin-top:0">Il cliente firma per presa visione dell'intervento e dei ricambi utilizzati.</div>
+    <canvas class="sig" id="sigPad" width="600" height="180" aria-label="Spazio per la firma del cliente"></canvas><button class="btn btn-secondary" id="sigClear" style="margin-top:8px">Cancella firma</button>
+    <div class="svc-grid" style="margin-top:10px"><label><input type="checkbox" id="intAssente"><span>Cliente non presente: firma non raccolta (spiega il motivo nelle note)</span></label></div>
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-primary" style="flex:1" data-act="int-save">Salva intervento</button><button class="btn btn-secondary" style="flex:1" data-act="int-annulla">Annulla</button></div></div>`;
 }
 const SCMA_LBL = { S: 'S — Symptom', C: 'C — Componenti', M: 'M — Mode', A: 'A — Action' };
@@ -96,6 +99,19 @@ function rottamataHtml(c) {
   return `<div class="card wide"><span class="chip warn">Caldaia rottamata</span><p class="lede" style="margin:12px 0 0">Rottamata il ${formatData(r.data)}. ${s}.</p></div>`;
 }
 const pianoCard = (p, o = {}) => `<div class="plan ${o.best ? 'best' : ''}">${o.best ? '<div class="badge">★ Più vicino alle tue richieste</div>' : ''}<div class="data-row"><strong>${esc(p.nome)}</strong><span class="v">${euro(p.prezzo)}</span></div><ul>${descrPiano(p).map(x => `<li>${x}</li>`).join('')}${p.servizi.map(x => `<li>${x}</li>`).join('')}</ul>${o.v ? `<div class="count-hint" style="margin:0 0 8px">Soddisfa ${o.v.ok} richieste su 4${o.v.mancanti.length ? ' · non include: ' + o.v.mancanti.join(', ') : ''}</div>` : ''}<button class="btn ${o.best ? 'btn-primary' : 'btn-secondary'} btn-block" data-act="piano" data-id="${p.id}">Richiedi attivazione</button></div>`;
+const VOTI = ['Pessimo', 'Scarso', 'Sufficiente', 'Buono', 'Ottimo'];
+function stelleInput(id, label) {
+  return `<fieldset class="stars-f"><legend>${label} *</legend><div class="stars">${[5, 4, 3, 2, 1].map(n => `<input type="radio" name="${id}" id="${id}${n}" value="${n}"><label for="${id}${n}"><span class="sr">${n} su 5</span><span aria-hidden="true">★</span></label>`).join('')}</div><div class="count-hint stars-lbl" id="${id}Lbl">Tocca le stelle per votare</div></fieldset>`;
+}
+function feedbackView(back) {
+  return `<div class="card wide"><h2>Il tuo feedback</h2><p class="lede">Raccontaci com'è andata con i tecnici e come funziona la tua caldaia. Il centro assistenza legge ogni feedback.</p>
+    ${stelleInput('fbProd', 'Il prodotto: la tua caldaia')}${stelleInput('fbServ', 'Il servizio: centro assistenza e tecnici')}
+    <label>Di cosa vuoi parlarci?</label><div class="svc-grid">${Object.entries(TEMI_FEEDBACK).map(([k, t], i) => `<label><input type="radio" name="fbTema" value="${k}"${i === 0 ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
+    <label for="fbTesto">Commento (facoltativo)</label><textarea id="fbTesto" rows="4" maxlength="500"></textarea>
+    <label for="fbNome">Nome e cognome *</label><input type="text" id="fbNome" autocomplete="name"><label for="fbMail">Email *</label><input type="text" id="fbMail" autocomplete="email" inputmode="email">
+    <div class="svc-grid" style="margin-top:14px"><label><input type="checkbox" id="fbPriv"><span>Ho letto l'<a href="#">informativa privacy</a> e acconsento al trattamento dei dati per gestire il feedback *</span></label></div>
+    <button class="btn btn-primary btn-block" data-act="feedback-invia" style="margin-top:14px">Invia feedback</button>${back}</div>`;
+}
 function garanziaUtenteHtml(c, centro) {
   const gb = c.garanzia_baxi;
   if (gb) { const s = statoScadenza(gb.fine), att = giorniA(gb.fine) >= 0;
@@ -180,6 +196,7 @@ function renderUtente(caldaia) {
     <label>In caso di urgenza vorresti l'assistenza anche di domenica (nei mesi invernali)?</label><div class="svc-grid"><label><input type="radio" name="qDom" value="si" checked><span>Sì</span></label><label><input type="radio" name="qDom" value="no"><span>No</span></label></div>
     <label>Vorresti tutti i ricambi gratuiti anche dopo la garanzia?</label><div class="svc-grid"><label><input type="radio" name="qRic" value="si" checked><span>Sì</span></label><label><input type="radio" name="qRic" value="no"><span>No</span></label></div>
     <button class="btn btn-primary btn-block" data-act="quiz-go" style="margin-top:16px">Mostra la mia assistenza ideale</button>${back}</div>`;
+  if (uView === 'feedback') return head + feedbackView(back);
   if (uView === 'piano-conferma') return head + pianoConfermaView(caldaia, centro, back);
   if (uView === 'quiz-ris') { const o = ordinaPiani(centro.piani || [], uCtx.q);
     return head + `<div class="card"><h2>Le offerte, in base alle tue richieste</h2>${prefsHtml(uCtx.q)}${o.map((x, i) => pianoCard(x.p, { best: i === 0, v: x.v })).join('')}${back}</div>`; }
@@ -196,7 +213,9 @@ function renderUtente(caldaia) {
   let html = head + `<div class="card"><h2>Il tuo centro assistenza</h2>
     <div class="data-row"><span class="k">Centro</span><span class="v">${centro.nome}</span></div>
     <div class="data-row"><span class="k">Zona</span><span class="v">${centro.comune}</span></div>
-    <button class="btn btn-primary btn-block" data-act="guasto" style="margin-top:16px">Segnala un guasto</button></div>`;
+    <button class="btn btn-primary btn-block" data-act="guasto" style="margin-top:16px">Segnala un guasto</button>
+    <button class="btn btn-secondary btn-block" data-act="feedback" style="margin-top:10px">Lascia un feedback</button></div>`;
+  if (uCtx.fbOk) { html = head + `<div class="card flash" role="status"><span class="chip ok">Grazie</span><p style="margin:10px 0 0;line-height:1.5">Il tuo feedback è stato inviato a ${esc(centro.nome)}.</p></div>` + html.slice(head.length); uCtx.fbOk = false; }
   html += semaforoHtml(caldaia) + scadenzeHtml(caldaia, centro) + garanziaUtenteHtml(caldaia, centro);
   const piani = centro.piani || [], pa = piani.find(p => p.id === caldaia.piano_attivo), rqp = caldaia.richiesta_piano, pr = rqp && piani.find(p => p.id === rqp.piano_id);
   if (pa) html += `<div class="card"><h2>Il tuo piano di manutenzione</h2><span class="chip ok">${esc(pa.nome)} attivo</span><ul class="plain">${descrPiano(pa).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
@@ -258,6 +277,17 @@ function handleAct(act, b) {
     uCtx.mail = inviaRichiesta(matricola, { tipo: 'guasto', codice: uCtx.code, oggetto: `Segnalazione guasto ${uCtx.code} — matricola ${matricola}`, nome: val('gNome').trim(), email: val('gMail').trim(), testo: val('gDesc').trim(), telefono: val('gTel').trim() });
     uView = 'guasto-ok';
   }
+  else if (act === 'feedback') uView = 'feedback';
+  else if (act === 'feedback-invia') {
+    const p = chk('fbProd'), s = chk('fbServ');
+    if (!p || !s) { fail('Dai un voto da 1 a 5 stelle sia al prodotto sia al servizio.'); return; }
+    if (!nomeValido(val('fbNome'))) { fail('Inserisci nome e cognome.'); return; }
+    if (!emailValida(val('fbMail'))) { fail('Inserisci un indirizzo email valido.'); return; }
+    if (!document.getElementById('fbPriv').checked) { fail('Per inviare il feedback devi acconsentire al trattamento dei dati.'); return; }
+    const r = inviaFeedback(matricola, { prodotto: +p, servizio: +s, tema: chk('fbTema') || 'altro', commento: val('fbTesto').trim(), nome: val('fbNome').trim(), email: val('fbMail').trim() });
+    if (!r.ok) { fail(r.msg); return; }
+    uCtx.fbOk = true; uView = 'home';
+  }
   else if (act === 'scrivi-man') { uCtx.sc = { oggetto: `Prenotazione manutenzione — matricola ${matricola}` }; uView = 'scrivi'; }
   else if (act === 'scrivi-invia') {
     if (!nomeValido(val('sNome'))) { fail('Inserisci nome e cognome.'); return; }
@@ -293,8 +323,11 @@ function handleAct(act, b) {
     if (gar && (tipo === 'Riparazione' || tipo === 'Sostituzione ricambi') && !ric.length) { fail('Per un intervento in garanzia aggiungi almeno un ricambio con i suoi codici SCMA.'); return; }
     const inc = ric.find(r => r.scma && !(r.scma.S && r.scma.C && r.scma.M && r.scma.A));
     if (inc) { fail(`Completa i quattro codici SCMA del ricambio "${inc.descrizione}".`); return; }
+    const assente = !!(document.getElementById('intAssente') && document.getElementById('intAssente').checked);
+    if (!assente && !sigData) { fail('Serve la firma del cliente. Se il cliente non è presente, spunta la casella e spiega il motivo nelle note.'); return; }
+    if (assente && !val('intNote').trim()) { fail('Cliente non presente: scrivi nelle note perché manca la firma.'); return; }
     const str = ric.filter(r => r.straordinario);
-    aggiungiIntervento(matricola, { data: val('intData') || isoOff(0), tipo, tecnico: currentTecnico().nome, ricambi: ric, note: val('intNote').trim(), in_garanzia: gar, richiesta_straordinaria: str.length > 0 });
+    aggiungiIntervento(matricola, { data: val('intData') || isoOff(0), tipo, tecnico: currentTecnico().nome, ricambi: ric, note: val('intNote').trim(), in_garanzia: gar, richiesta_straordinaria: str.length > 0, firma: assente ? null : sigData, firma_assente: assente });
     str.forEach(r => logAudit(cc.centro_id, 'Richiesta ricambio straordinario', `${r.qta} × ${r.descrizione}`, matricola));
     if (uCtx.rel != null) { aggiornaSegnalazione(matricola, uCtx.rel, 'chiusa', 'Relazione di intervento'); uCtx.rel = null; flash = 'Intervento registrato e segnalazione chiusa.'; }
     else flash = 'Intervento registrato nello storico della caldaia.';
@@ -405,7 +438,7 @@ function renderTecnico(caldaia) {
     ${pa0 && pa0.installatore ? `<div class="data-row"><span class="k">Installatore</span><span class="v">${esc(pa0.installatore.ragione)}</span></div>` : ''}${conf ? '<p style="margin:12px 0 0"><span class="chip ok">Dati cliente confermati</span></p>' : '<div class="alert warn"><strong>Dati cliente da confermare.</strong> Finché non vengono confermati le altre operazioni sono bloccate.<button class="btn btn-primary btn-block" data-act="conferma-cliente" style="margin-top:10px">Conferma dati cliente</button></div>'}</div>`;
   if (!conf) return html;
   html += scadenzeHtml(caldaia) + garanziaTecnicoHtml(caldaia);
-  html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi && i.ricambi.length ? '<br><small>Ricambi: ' + esc(ricambiTesto(i.ricambi)) + '</small>' : ''}${i.richiesta_straordinaria ? ' <span class="chip warn">Richiesta straordinaria</span>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}${i.scma ? '<br><small>SCMA: ' + esc([i.scma.S, i.scma.C, i.scma.M, i.scma.A].join(' · ')) + '</small>' : ''}${i.in_garanzia ? ' <span class="chip ok">In garanzia</span>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
+  html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi && i.ricambi.length ? '<br><small>Ricambi: ' + esc(ricambiTesto(i.ricambi)) + '</small>' : ''}${i.richiesta_straordinaria ? ' <span class="chip warn">Richiesta straordinaria</span>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}${i.scma ? '<br><small>SCMA: ' + esc([i.scma.S, i.scma.C, i.scma.M, i.scma.A].join(' · ')) + '</small>' : ''}${i.in_garanzia ? ' <span class="chip ok">In garanzia</span>' : ''}${i.firma ? ' <span class="chip ok">Firmato dal cliente</span>' : i.firma_assente ? ' <span class="chip warn">Senza firma: cliente assente</span>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
   const piani = centro.piani || [], rq = caldaia.richiesta_piano, pa = piani.find(p => p.id === caldaia.piano_attivo), pr = rq && piani.find(p => p.id === rq.piano_id);
   html += `<div class="card"><h2>Piano di manutenzione</h2>` + (pa ? `<span class="chip ok">${esc(pa.nome)} attivo</span><ul class="plain">${descrPiano(pa).map(x => `<li>${x}</li>`).join('')}</ul>`
     : pr ? `<span class="chip warn">Richiesta "${esc(pr.nome)}" del ${formatData(rq.data)}</span>${prefsHtml(rq.prefs)}${idoneitaGaranziaBaxi(caldaia).ok ? `${rq.gb || rq.coupon ? '<div class="alert info">Il cliente ha chiesto anche la <strong>Garanzia Baxi</strong>: scegli il coupon da usare.</div>' : ''}<div class="svc-grid" style="margin-top:12px"><label><input type="checkbox" id="gbAdd"${rq.gb || rq.coupon ? ' checked' : ''}><span>Aggiungi la Garanzia Baxi al contratto</span></label></div><div id="gbBox" style="display:${rq.gb || rq.coupon ? 'block' : 'none'}">${couponSelectHtml(caldaia.centro_id, 'gbCoupon')}</div>` : ''}<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" style="flex:1" data-act="conferma-piano">Conferma attivazione</button><button class="btn btn-secondary" style="flex:1" data-act="rifiuta-piano">Rifiuta</button></div>`
@@ -435,6 +468,7 @@ function comprimi(file) {
 }
 function attachHandlers(caldaia) {
   const el = id => document.getElementById(id);
+  document.querySelectorAll('.stars input').forEach(i => i.addEventListener('change', () => { const l = el(i.name + 'Lbl'); if (l) l.textContent = (window.tr || (x => x))(VOTI[i.value - 1]) + ' · ' + i.value + '/5'; }));
   if (el('gbAdd')) el('gbAdd').addEventListener('change', () => { if (el('gbBox')) el('gbBox').style.display = el('gbAdd').checked ? 'block' : 'none'; if (el('gbAdd').checked && el('gbCoupon')) el('gbCoupon').focus(); });
   if (el('ricSel')) el('ricSel').addEventListener('change', () => { const a = el('ricSel').value === '__altro'; el('ricAltroBox').style.display = a ? 'block' : 'none'; if (a) el('ricAltro').focus(); });
   if (el('simOffline')) el('simOffline').addEventListener('change', () => { sessionStorage.setItem('caldaia_sim_offline', el('simOffline').checked ? '1' : '0'); aggiornaBtnOffline(); });
@@ -459,11 +493,11 @@ function attachHandlers(caldaia) {
       pad.addEventListener('pointerup', end); pad.addEventListener('pointerleave', end);
       el('sigClear').addEventListener('click', () => { ctx.clearRect(0, 0, pad.width, pad.height); sigData = null; sigDirty = false; });
     }
-    el('fFoto').addEventListener('change', async () => {
+    if (el('fFoto')) el('fFoto').addEventListener('change', async () => {
       for (const f of [...el('fFoto').files]) { if (fotoTmp.length >= 6) { fail('Massimo 6 foto.'); break; } fotoTmp.push(await comprimi(f)); }
       el('fFoto').value = ''; el('fotoPrev').innerHTML = fotoTmp.map(s => `<img src="${s}" alt="foto">`).join('');
     });
-    aggiornaBtnOffline();
+    if (el('fFoto')) aggiornaBtnOffline();
   }
   if (el('submitPrimaAccensione')) el('submitPrimaAccensione').addEventListener('click', () => {
     const v = id => (el(id) ? el(id).value.trim() : '');

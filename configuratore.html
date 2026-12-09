@@ -22,6 +22,7 @@
   <div id="due"></div>
   <div id="caldaie"></div>
   <div id="stats"></div>
+  <div id="fb"></div>
   <div id="main"></div>
   <div id="baxi"></div>
   <div id="inst"></div>
@@ -43,7 +44,7 @@ function load() {
   if (t.ruolo !== 'master') { team.innerHTML = reqs.innerHTML = due.innerHTML = inst.innerHTML = segn.innerHTML = estreq.innerHTML = cpn.innerHTML = stats.innerHTML = baxi.innerHTML = audit.innerHTML = ''; main.innerHTML = '<div class="card empty-state">Il configuratore è riservato ai master del centro.</div>'; return; }
   centroId = t.centro_id;
   piani = JSON.parse(JSON.stringify(getCentro(centroId).piani || []));
-  draw(); drawTeam(); drawReqs(); drawDue(); drawCaldaie(); drawSegn(); drawInst(); drawEstReq(); drawCoupon(); drawStats(); drawBaxi(); drawAudit();
+  draw(); drawTeam(); drawReqs(); drawDue(); drawCaldaie(); drawFeedback(); drawSegn(); drawInst(); drawEstReq(); drawCoupon(); drawStats(); drawBaxi(); drawAudit();
 }
 function drawReqs() {
   const l = (getDb().richieste_avvio || []).filter(r => r.centro_id === centroId).reverse().sort((a, b) => ((b.da_installatore && b.stato === 'in attesa') ? 1 : 0) - ((a.da_installatore && a.stato === 'in attesa') ? 1 : 0)), cls = { 'in attesa': 'warn', accettata: 'ok', completata: 'ok', rifiutata: 'warn' };
@@ -107,6 +108,13 @@ function drawCaldaie() {
     (mie.length ? mie.map(c => { const s = coperturaRicambi(c); return `<div class="intervento"><span><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a> — ${esc(c.tipo || '—')}${c.codice_prodotto ? ' · ' + esc(c.codice_prodotto) : ''}${c.utente ? '<br><small>' + esc(c.utente.nome) + '</small>' : ''}</span><span class="chip ${s.cls === 'ok' ? 'ok' : 'warn'}">${lbl[s.cls]}</span></div>`; }).join('') : '<div class="empty-state" style="padding:12px 0">Nessuna caldaia in gestione.</div>') +
     `<button class="btn btn-secondary btn-block" id="xlsxBtn" style="margin-top:12px">Scarica in Excel (.xlsx)</button><div class="count-hint" id="xlsxMsg" role="status"></div></div>`;
   document.getElementById('xlsxBtn').addEventListener('click', () => { document.getElementById('xlsxMsg').textContent = window.tr ? window.tr("Demo: l'export Excel arriverà con la versione collegata a Microsoft Dynamics.") : "Demo: l'export Excel arriverà con la versione collegata a Microsoft Dynamics."; });
+}
+function drawFeedback() {
+  const l = feedbackDelCentro(centroId), media = k => l.length ? (l.reduce((a, f) => a + f[k], 0) / l.length).toFixed(1).replace('.', localStorage.getItem('caldaia_lang') === 'en' ? '.' : ',') : '—';
+  document.getElementById('fb').innerHTML = `<div class="card"><h2>Feedback dei clienti</h2>` + (l.length ? `<div class="stat-grid"><div class="stat"><b>${media('prodotto')}</b><span>prodotto (media su 5)</span></div><div class="stat"><b>${media('servizio')}</b><span>servizio (media su 5)</span></div></div>` +
+    l.slice(0, 8).map(f => `<div class="plan"><div class="data-row"><a href="caldaia.html?id=${encodeURIComponent(f.matricola)}">${esc(f.matricola)}</a><span class="data">${formatData(f.data)}</span></div>
+      <div class="fb-row"><span>Prodotto</span><span class="fb-stars" aria-label="${f.prodotto} su 5">${stelleTesto(f.prodotto)}</span></div><div class="fb-row"><span>Servizio</span><span class="fb-stars" aria-label="${f.servizio} su 5">${stelleTesto(f.servizio)}</span></div>
+      <div class="count-hint" style="margin:4px 0 0">${esc(TEMI_FEEDBACK[f.tema] || f.tema)} · ${esc(f.nome)}${f.diverso ? ' <span class="chip warn">Diverso dal proprietario</span>' : ''}</div>${f.commento ? `<p style="margin:6px 0 0;line-height:1.45">${esc(f.commento)}</p>` : ''}</div>`).join('') : '<div class="empty-state" style="padding:12px 0">Nessun feedback ricevuto.</div>') + `</div>`;
 }
 function drawStats() {
   const d = getDb(), bs = Object.values(d.caldaie).filter(c => c.centro_id === centroId && c.stato !== 'rottamata');

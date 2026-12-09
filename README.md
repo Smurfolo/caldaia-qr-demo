@@ -151,6 +151,14 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
 - Traduzioni inglesi mancanti: catalogo ricambi e testo della richiesta Garanzia Baxi lato cliente.
 - Corretto: nella richiesta del piano lato cliente la spunta della Garanzia Baxi generava un errore JavaScript (cercava il campo coupon non più presente).
 
+### v15 — Firma sulla relazione di intervento, feedback dei clienti
+
+- **Relazione di intervento:** firma del cliente obbligatoria. Se il cliente non è presente il tecnico spunta "Cliente non presente" e deve spiegarlo nelle note. Nello storico ogni intervento mostra "Firmato dal cliente" o "Senza firma: cliente assente".
+- **Feedback del cliente:** pulsante "Lascia un feedback" nella card del centro assistenza, sempre disponibile. Voto da 1 a 5 stelle sul prodotto e sul servizio, argomento (operato dei tecnici, stato della caldaia, altro), commento facoltativo, nome, email e consenso privacy. Limite demo contro gli abusi: un feedback al giorno per caldaia e indirizzo email.
+- **Area master:** card "Feedback dei clienti" con le medie di prodotto e servizio e gli ultimi feedback; avviso se chi scrive non è il proprietario registrato.
+- **Coupon Garanzia Baxi (verificato):** il tecnico può applicare un coupon in autonomia, sia confermando un piano (anche senza richiesta del cliente) sia dopo, su una caldaia con piano attivo. Senza piano di manutenzione la garanzia non si attiva.
+- Chiave localStorage `v15`: i dati demo precedenti vengono azzerati.
+
 ## Per passare alla versione reale
 
 1. **Dati e accessi:** sostituire le funzioni in `app.js` con chiamate a Microsoft Dynamics; login aziendale al posto della scelta persona; tutti i controlli di ruolo e tipo di centro vanno applicati **lato server**.

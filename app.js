@@ -7,7 +7,7 @@
    to change, they only call these functions.
 ------------------------------------------------------------------ */
 
-const DB_KEY = 'caldaie_qr_demo_v13';
+const DB_KEY = 'caldaie_qr_demo_v15';
 
 const SEED = {
   centri: [
@@ -557,3 +557,22 @@ function evadiRichiestaCoupon(id) {
   r.stato = 'evasa'; r.evasa = isoOff(0); saveDb(db);
   logAudit(r.centro_id, 'Coupon Garanzia Baxi assegnati da Baxi', r.qta + ' coupon', '', 'Baxi');
 }
+
+/* ---- v15: feedback del cliente (prodotto e servizio, da 1 a 5 stelle) ---- */
+SEED.caldaie['CH-2024-0091'].feedback = [{ id: 'f1', data: isoOff(-30), prodotto: 5, servizio: 4, tema: 'tecnici', commento: 'Tecnico puntuale e gentile, ha spiegato bene la manutenzione.', nome: 'Mario Bianchi', email: 'baxi.service@baxi.it', diverso: false }];
+SEED.caldaie['CH-2021-0123'].feedback = [{ id: 'f2', data: isoOff(-8), prodotto: 3, servizio: 5, tema: 'caldaia', commento: 'La caldaia si ferma la sera, ma il centro mi ha richiamato subito.', nome: 'Giulia Conti', email: 'baxi.service@baxi.it', diverso: false }];
+const TEMI_FEEDBACK = { tecnici: "L'operato dei tecnici", caldaia: 'Lo stato della caldaia', altro: 'Altro' };
+// Limite demo contro gli abusi: un feedback al giorno per caldaia e indirizzo email.
+function inviaFeedback(m, f) {
+  const c = getCaldaia(m); if (!c) return { ok: false, msg: 'Caldaia non trovata.' };
+  const k = String(f.email || '').trim().toLowerCase();
+  if ((c.feedback || []).some(x => x.email === k && x.data === isoOff(0))) return { ok: false, msg: 'Hai già inviato un feedback oggi per questa caldaia. Potrai inviarne un altro domani.' };
+  const diverso = !verificaRichiedente(c, f.nome, f.email);
+  mutaCaldaia(m, x => { (x.feedback = x.feedback || []).push({ id: 'f' + Date.now(), data: isoOff(0), prodotto: f.prodotto, servizio: f.servizio, tema: f.tema, commento: f.commento || '', nome: f.nome, email: k, diverso }); });
+  logAudit(c.centro_id, 'Feedback del cliente ricevuto', `Prodotto ${f.prodotto}/5 · servizio ${f.servizio}/5`, m, 'Cliente');
+  return { ok: true };
+}
+function feedbackDelCentro(cid) {
+  return Object.values(getDb().caldaie).filter(c => c.centro_id === cid).flatMap(c => (c.feedback || []).map(f => Object.assign({ matricola: c.matricola }, f))).sort((a, b) => (a.data < b.data ? 1 : -1));
+}
+function stelleTesto(n) { return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n); }

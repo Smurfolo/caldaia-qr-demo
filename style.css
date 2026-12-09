@@ -191,7 +191,7 @@ button, .btn {
 
 .btn-block { width: 100%; }
 
-input[type="text"], input[type="date"], select, textarea {
+input[type="text"], input[type="date"], input[type="number"], input[type="email"], input[type="search"], select, textarea {
   width: 100%;
   background: var(--panel-raised);
   border: 1px solid var(--border);
@@ -363,7 +363,7 @@ footer.note {
 /* --- v3: forma Baxi, tema altro marchio, temi, stati --- */
 .card { box-shadow: var(--shadow); }
 .btn { border-radius: 999px; padding: 12px 20px; letter-spacing: 0.01em; }
-input[type="text"], input[type="date"], select, textarea { border-radius: 10px; }
+input[type="text"], input[type="date"], input[type="number"], input[type="email"], input[type="search"], select, textarea { border-radius: 10px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--flame); outline-offset: 1px; }
 h1, h2 { color: var(--text); font-weight: 700; }
 a { color: var(--flame); }
@@ -464,3 +464,19 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, input[type=checkbox]:
 .doc-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); }
 .doc-item small { color: var(--text-dim); }
 .doc-ico { width: 28px; height: 35px; flex: none; color: var(--flame); }
+
+/* v15: feedback a stelle */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.stars-f { border: 0; margin: 14px 0 0; padding: 0; }
+.stars-f legend { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 4px; }
+.stars { display: inline-flex; flex-direction: row-reverse; gap: 2px; }
+.stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.stars label { font-size: 36px; line-height: 1; color: var(--border); cursor: pointer; padding: 2px; margin: 0; }
+.stars input:checked ~ label, .stars label:hover, .stars label:hover ~ label { color: #F2A900; }
+.stars input:focus-visible + label { outline: 3px solid var(--flame); outline-offset: 2px; border-radius: 6px; }
+.stars-lbl { margin-top: 2px; }
+.fb-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.fb-stars { color: #F2A900; letter-spacing: 2px; font-size: 16px; }
+
+textarea { font-family: var(--sans); }
+#matricoleInput { font-family: var(--mono); }
