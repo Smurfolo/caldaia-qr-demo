@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide e formazione</title>
+<link rel="stylesheet" href="style.css">
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><strong>Caldaia</strong> · area tecnici</div>
+    <div class="hdr-actions"><a class="brand" href="staff.html" style="text-decoration:none">← area tecnici</a><span id="authBox" class="brand"></span></div>
+  </header>
+  <div id="out"></div>
+</div>
+<script src="app.js"></script>
+<script>
+// Solo tecnici e master: gli installatori e i clienti vengono mandati al login.
+const me = currentStaff();
+if (!me) { location.replace('login.html?next=guide.html'); throw new Error('redirect'); }
+renderAuthBox(document.getElementById('authBox'));
+const esc = escHtml;
+const LAB_URL = 'https://bdrthermea.elmg.net/direct';
+// Manuali DEMO: segnaposto senza file. Nella versione reale ogni voce punterà al PDF del manuale service.
+const DOCS = ['Manuale service', 'Schemi elettrici', 'Tabella codici allarme', 'Esploso ricambi'];
+const MODELLI = [{ nome: 'Luna Classic', re: /luna classic/i }, { nome: 'Luna Century', re: /luna century/i }];
+const caldaie = Object.values(getDb().caldaie);
+MODELLI.forEach(m => { m.codici = [...new Set(caldaie.filter(c => m.re.test(c.tipo || '') && c.codice_prodotto).map(c => c.codice_prodotto))]; });
+const ICON = '<svg class="doc-ico" viewBox="0 0 32 40" aria-hidden="true"><path d="M3 1h18l8 8v28a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="var(--panel-raised)" stroke="currentColor" stroke-width="1.6"/><path d="M21 1v8h8" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="15" y="30" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="sans-serif">PDF</text></svg>';
+function manuali(q) {
+  q = (q || '').trim().toLowerCase();
+  const vis = MODELLI.filter(m => !q || m.nome.toLowerCase().includes(q) || m.codici.some(c => c.toLowerCase().includes(q)) || DOCS.some(d => d.toLowerCase().includes(q)));
+  if (!vis.length) return `<div class="empty-state" style="padding:12px 0">Nessun manuale per "${esc(q)}". Cerca per modello (es. Luna Classic) o codice prodotto.</div>`;
+  return vis.map(m => `<div class="plan"><h3 style="margin:0 0 4px">${esc(m.nome)}</h3>${m.codici.length ? `<div class="count-hint" style="margin:0 0 8px">Codici prodotto: ${m.codici.map(esc).join(', ')}</div>` : ''}
+    <ul class="doc-list">${DOCS.filter(d => !q || m.nome.toLowerCase().includes(q) || m.codici.some(c => c.toLowerCase().includes(q)) || d.toLowerCase().includes(q)).map(d => `<li class="doc-item">${ICON}<span><strong>${d}</strong><br><small>${esc(m.nome)} · PDF</small></span></li>`).join('')}</ul></div>`).join('');
+}
+document.getElementById('out').innerHTML =
+  `<div class="card"><h1>Guide e formazione</h1><p class="lede" style="margin:0">Documentazione tecnica e corsi per i tecnici del centro assistenza.</p></div>
+  <div class="card"><h2>Baxi L@B 7/24</h2><p style="margin:0 0 12px;line-height:1.5">La piattaforma di e-learning Baxi: videocorsi su installazione e riparazione, disponibili a ogni ora.</p>
+    <a class="btn btn-primary btn-block" href="${LAB_URL}" target="_blank" rel="noopener">Apri Baxi L@B 7/24</a><div class="count-hint">Si apre in una nuova scheda. Serve l'account Baxi L@B.</div></div>
+  <div class="card"><h2>Manuali service</h2><label for="q">Cerca per modello o codice prodotto</label><input type="text" id="q" enterkeyhint="search" placeholder="es. Luna Classic o PRD-71001" autocomplete="off">
+    <div id="docs" style="margin-top:12px">${manuali('')}</div><p class="count-hint" style="margin:12px 0 0">Demo: i manuali sono segnaposto e non si scaricano.</p></div>`;
+document.getElementById('q').addEventListener('input', e => { document.getElementById('docs').innerHTML = manuali(e.target.value); });
+</script>
+</body>
+</html>

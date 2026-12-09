@@ -143,6 +143,14 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
 - **Traduzioni:** prezzi dei piani in inglese ("/year" e "on request" anche dentro frasi composte); tradotte le descrizioni di esempio nei dati demo.
 - Chiave localStorage `v13`: i dati demo precedenti vengono azzerati.
 
+### v14 — Guide e formazione, lista caldaie nell'area master
+
+- **Home di tecnico e master:** tolto l'elenco delle caldaie del centro. Al suo posto il pulsante **Guide e formazione**.
+- **`guide.html`** (solo tecnici e master; installatori e clienti vengono mandati al login): link a **Baxi L@B 7/24** (https://bdrthermea.elmg.net/direct, nuova scheda) e **manuali service** per Luna Classic e Luna Century con ricerca per modello o codice prodotto. I manuali sono segnaposto con icona, senza file.
+- **Area master:** nuova card **Le caldaie del centro** con il pulsante **Scarica in Excel (.xlsx)**. Il pulsante mostra solo un avviso: l'export va fatto con Dynamics.
+- Traduzioni inglesi mancanti: catalogo ricambi e testo della richiesta Garanzia Baxi lato cliente.
+- Corretto: nella richiesta del piano lato cliente la spunta della Garanzia Baxi generava un errore JavaScript (cercava il campo coupon non più presente).
+
 ## Per passare alla versione reale
 
 1. **Dati e accessi:** sostituire le funzioni in `app.js` con chiamate a Microsoft Dynamics; login aziendale al posto della scelta persona; tutti i controlli di ruolo e tipo di centro vanno applicati **lato server**.

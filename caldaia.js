@@ -435,7 +435,7 @@ function comprimi(file) {
 }
 function attachHandlers(caldaia) {
   const el = id => document.getElementById(id);
-  if (el('gbAdd')) el('gbAdd').addEventListener('change', () => { el('gbBox').style.display = el('gbAdd').checked ? 'block' : 'none'; if (el('gbAdd').checked && el('gbCoupon')) el('gbCoupon').focus(); });
+  if (el('gbAdd')) el('gbAdd').addEventListener('change', () => { if (el('gbBox')) el('gbBox').style.display = el('gbAdd').checked ? 'block' : 'none'; if (el('gbAdd').checked && el('gbCoupon')) el('gbCoupon').focus(); });
   if (el('ricSel')) el('ricSel').addEventListener('change', () => { const a = el('ricSel').value === '__altro'; el('ricAltroBox').style.display = a ? 'block' : 'none'; if (a) el('ricAltro').focus(); });
   if (el('simOffline')) el('simOffline').addEventListener('change', () => { sessionStorage.setItem('caldaia_sim_offline', el('simOffline').checked ? '1' : '0'); aggiornaBtnOffline(); });
   document.querySelectorAll('select[data-alm]').forEach(sel => sel.addEventListener('change', () => { uCtx.al = sel.value ? { tipo: sel.dataset.alm, code: sel.value } : null; render(); }));

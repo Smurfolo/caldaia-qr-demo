@@ -20,6 +20,7 @@
   <div id="coupon"></div>
   <div id="segn"></div>
   <div id="due"></div>
+  <div id="caldaie"></div>
   <div id="stats"></div>
   <div id="main"></div>
   <div id="baxi"></div>
@@ -42,7 +43,7 @@ function load() {
   if (t.ruolo !== 'master') { team.innerHTML = reqs.innerHTML = due.innerHTML = inst.innerHTML = segn.innerHTML = estreq.innerHTML = cpn.innerHTML = stats.innerHTML = baxi.innerHTML = audit.innerHTML = ''; main.innerHTML = '<div class="card empty-state">Il configuratore è riservato ai master del centro.</div>'; return; }
   centroId = t.centro_id;
   piani = JSON.parse(JSON.stringify(getCentro(centroId).piani || []));
-  draw(); drawTeam(); drawReqs(); drawDue(); drawSegn(); drawInst(); drawEstReq(); drawCoupon(); drawStats(); drawBaxi(); drawAudit();
+  draw(); drawTeam(); drawReqs(); drawDue(); drawCaldaie(); drawSegn(); drawInst(); drawEstReq(); drawCoupon(); drawStats(); drawBaxi(); drawAudit();
 }
 function drawReqs() {
   const l = (getDb().richieste_avvio || []).filter(r => r.centro_id === centroId).reverse().sort((a, b) => ((b.da_installatore && b.stato === 'in attesa') ? 1 : 0) - ((a.da_installatore && a.stato === 'in attesa') ? 1 : 0)), cls = { 'in attesa': 'warn', accettata: 'ok', completata: 'ok', rifiutata: 'warn' };
@@ -98,6 +99,15 @@ cpn.addEventListener('click', e => {
   if (b.dataset.cpreq) { const q = +document.getElementById('cpQta').value; richiediCouponBaxi(centroId, q); drawCoupon(); drawAudit(); document.getElementById('cpMsg').textContent = `Richiesta di ${q} coupon inviata a Baxi.`; }
   else { evadiRichiestaCoupon(b.dataset.cpev); drawCoupon(); drawAudit(); }
 });
+// Elenco caldaie del centro, prima nella home del tecnico. L'export Excel è solo un pulsante: logica da fare con Dynamics.
+function drawCaldaie() {
+  const box = document.getElementById('caldaie'), lbl = { ok: 'Ricambi gratuiti', warn: 'A rischio', bad: 'A pagamento', none: 'Non attiva' };
+  const mie = Object.values(getDb().caldaie).filter(c => c.centro_id === centroId && c.stato !== 'rottamata');
+  box.innerHTML = `<div class="card"><h2>Le caldaie del centro</h2><p class="count-hint" style="margin-top:0">${mie.length === 1 ? '1 caldaia in gestione' : mie.length + ' caldaie in gestione'}</p>` +
+    (mie.length ? mie.map(c => { const s = coperturaRicambi(c); return `<div class="intervento"><span><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a> — ${esc(c.tipo || '—')}${c.codice_prodotto ? ' · ' + esc(c.codice_prodotto) : ''}${c.utente ? '<br><small>' + esc(c.utente.nome) + '</small>' : ''}</span><span class="chip ${s.cls === 'ok' ? 'ok' : 'warn'}">${lbl[s.cls]}</span></div>`; }).join('') : '<div class="empty-state" style="padding:12px 0">Nessuna caldaia in gestione.</div>') +
+    `<button class="btn btn-secondary btn-block" id="xlsxBtn" style="margin-top:12px">Scarica in Excel (.xlsx)</button><div class="count-hint" id="xlsxMsg" role="status"></div></div>`;
+  document.getElementById('xlsxBtn').addEventListener('click', () => { document.getElementById('xlsxMsg').textContent = window.tr ? window.tr("Demo: l'export Excel arriverà con la versione collegata a Microsoft Dynamics.") : "Demo: l'export Excel arriverà con la versione collegata a Microsoft Dynamics."; });
+}
 function drawStats() {
   const d = getDb(), bs = Object.values(d.caldaie).filter(c => c.centro_id === centroId && c.stato !== 'rottamata');
   const seg = bs.flatMap(c => c.segnalazioni || []), auto = seg.filter(s => s.stato === 'risolta autonomamente').length, cod = {};
