@@ -480,3 +480,18 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, input[type=checkbox]:
 
 textarea { font-family: var(--sans); }
 #matricoleInput { font-family: var(--mono); }
+
+/* v16: firma del tecnico, popup invio, recensioni */
+.sig-saved { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-raised); }
+.sig-saved img { width: 160px; height: 48px; object-fit: contain; background: #fff; border-radius: 6px; }
+.sig-saved small { color: var(--text-dim); }
+.modal-bg { position: fixed; inset: 0; background: rgba(10, 25, 45, .55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+.modal { background: var(--panel); color: var(--text); border-radius: 16px; padding: 24px; max-width: 420px; width: 100%; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); }
+.modal h2 { margin: 6px 0 8px; }
+.modal p { line-height: 1.5; margin: 0 0 10px; }
+.modal-ico { width: 48px; height: 48px; border-radius: 50%; background: var(--ok-bg, #e3f4ea); color: var(--ok); display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.rev { margin-top: 8px; }
+.rev-sum { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rev-q { margin: 8px 0 0; padding: 0 0 0 10px; border-left: 3px solid var(--border); font-size: 14px; line-height: 1.45; }
+.rev-q small { color: var(--text-dim); }
+.seg-box { margin-top: 8px; }

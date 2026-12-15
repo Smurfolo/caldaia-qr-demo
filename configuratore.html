@@ -41,7 +41,7 @@ let piani = [], centroId = null;
 
 function load() {
   const t = getDb().tecnici.find(x => x.id === who.value);
-  if (t.ruolo !== 'master') { team.innerHTML = reqs.innerHTML = due.innerHTML = inst.innerHTML = segn.innerHTML = estreq.innerHTML = cpn.innerHTML = stats.innerHTML = baxi.innerHTML = audit.innerHTML = ''; main.innerHTML = '<div class="card empty-state">Il configuratore è riservato ai master del centro.</div>'; return; }
+  if (!vistaMaster(t)) { team.innerHTML = reqs.innerHTML = due.innerHTML = inst.innerHTML = segn.innerHTML = estreq.innerHTML = cpn.innerHTML = stats.innerHTML = baxi.innerHTML = audit.innerHTML = ''; main.innerHTML = '<div class="card empty-state">Il configuratore è riservato ai master del centro.</div>'; return; }
   centroId = t.centro_id;
   piani = JSON.parse(JSON.stringify(getCentro(centroId).piani || []));
   draw(); drawTeam(); drawReqs(); drawDue(); drawCaldaie(); drawFeedback(); drawSegn(); drawInst(); drawEstReq(); drawCoupon(); drawStats(); drawBaxi(); drawAudit();
@@ -55,7 +55,7 @@ function drawDue() {
   const rows = [];
   Object.values(getDb().caldaie).filter(c => c.centro_id === centroId).forEach(c => {
     const pm = prossimaManutenzione(c); if (pm) rows.push({ c, tipo: 'Manutenzione', s: statoScadenza(pm) });
-    if (c.garanzia_baxi && giorniA(c.garanzia_baxi.fine) >= 0) rows.push({ c, tipo: 'Garanzia Baxi', s: statoScadenza(c.garanzia_baxi.fine) });
+    if (c.garanzia_baxi && giorniA(c.garanzia_baxi.fine) >= 0) rows.push({ c, tipo: 'Copertura ricambi estesa', s: statoScadenza(c.garanzia_baxi.fine) });
   });
   const l = rows.filter(r => r.s.giorni <= 60).sort((a, b) => a.s.giorni - b.s.giorni);
   due.innerHTML = `<div class="card"><h2>Scadenze nei prossimi 60 giorni</h2>` + (l.length ? l.map(r => `<div class="intervento"><span><a href="${BRANDS[r.c.marchio || 'baxi'].page}?id=${encodeURIComponent(r.c.matricola)}">${esc(r.c.matricola)}</a> — ${r.tipo}${r.c.utente ? '<br><small>' + esc(r.c.utente.nome) + '</small>' : ''}</span><span class="chip ${r.s.cls}">${r.s.testo}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna scadenza imminente.</div>`) + `</div>`;
@@ -81,15 +81,15 @@ baxi.addEventListener('click', e => {
 });
 function drawEstReq() {
   const cen = getCentro(centroId), rows = Object.values(getDb().caldaie).filter(c => c.centro_id === centroId && c.richiesta_piano);
-  estreq.innerHTML = `<div class="card"><h2>Piani di manutenzione da confermare</h2><p class="count-hint" style="margin-top:0">Richieste dei clienti. Si confermano dalla scheda della caldaia, dove si può aggiungere la Garanzia Baxi scegliendo uno dei coupon del centro.</p>` + (rows.length ? rows.map(c => { const r = c.richiesta_piano, p = (cen.piani || []).find(x => x.id === r.piano_id); return `<div class="plan"><div class="data-row"><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a><span class="chip warn">${esc(p ? p.nome : r.piano_id)}</span></div><div class="count-hint" style="margin:0">${c.utente ? esc(c.utente.nome) + ' · ' : ''}${formatData(r.data)}${r.gb || r.coupon ? '<br>Con Garanzia Baxi richiesta' : ''}</div></div>`; }).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna richiesta in attesa.</div>`) + `</div>`;
+  estreq.innerHTML = `<div class="card"><h2>Piani di manutenzione da confermare</h2><p class="count-hint" style="margin-top:0">Richieste dei clienti. Si confermano dalla scheda della caldaia, dove si può aggiungere la Copertura ricambi estesa scegliendo uno dei coupon del centro.</p>` + (rows.length ? rows.map(c => { const r = c.richiesta_piano, p = (cen.piani || []).find(x => x.id === r.piano_id); return `<div class="plan"><div class="data-row"><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a><span class="chip warn">${esc(p ? p.nome : r.piano_id)}</span></div><div class="count-hint" style="margin:0">${c.utente ? esc(c.utente.nome) + ' · ' : ''}${formatData(r.data)}${r.gb || r.coupon ? '<br>Con Copertura ricambi estesa richiesta' : ''}</div></div>`; }).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna richiesta in attesa.</div>`) + `</div>`;
 }
 function drawCoupon() {
   const all = couponCentro(centroId), lib = all.filter(x => !x.matricola), us = all.filter(x => x.matricola).sort((a, b) => String(b.data || '').localeCompare(String(a.data || ''))), d = getDb();
   const rq = (d.richieste_coupon || []).filter(r => r.centro_id === centroId).slice().reverse();
   const gbReq = Object.values(d.caldaie).filter(c => c.centro_id === centroId && c.richiesta_gb && !c.garanzia_baxi);
   const link = m => `<a href="${BRANDS[(d.caldaie[m] || {}).marchio || 'baxi'].page}?id=${encodeURIComponent(m)}">${esc(m)}</a>`;
-  cpn.innerHTML = `<div class="card"><h2>Coupon Garanzia Baxi</h2><div class="stat-grid"><div><b>${lib.length}</b><span>coupon liberi</span></div><div><b>${us.length}</b><span>coupon associati</span></div></div>` +
-    (lib.length <= 2 ? `<div class="alert warn">${lib.length ? 'Stanno finendo i coupon liberi.' : 'Nessun coupon libero: i tecnici non possono attivare la Garanzia Baxi.'}</div>` : '') +
+  cpn.innerHTML = `<div class="card"><h2>Coupon per la Copertura ricambi estesa</h2><div class="stat-grid"><div><b>${lib.length}</b><span>coupon disponibili</span></div><div><b>${us.length}</b><span>coupon associati</span></div></div>` +
+    (lib.length <= 2 ? `<div class="alert warn">${lib.length ? 'Stanno finendo i coupon disponibili.' : 'Nessun coupon disponibile: i tecnici non possono attivare la Copertura ricambi estesa.'}</div>` : '') +
     (gbReq.length ? `<h3>Attivazioni richieste dai clienti</h3>` + gbReq.map(c => `<div class="intervento"><span>${link(c.matricola)}${c.utente ? '<br><small>' + esc(c.utente.nome) + '</small>' : ''}</span><span class="data">${formatData(c.richiesta_gb.data)}</span></div>`).join('') : '') +
     `<h3>Coupon associati</h3>` + (us.length ? us.map(x => `<div class="intervento"><span><strong>${esc(x.codice)}</strong> — ${link(x.matricola)}${x.da ? '<br><small>' + esc(x.da) + '</small>' : ''}</span><span class="data">${x.data ? formatData(x.data) : '—'}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun coupon ancora associato.</div>`) +
     (rq.length ? `<h3>Richieste a Baxi</h3>` + rq.map(r => `<div class="intervento"><span>${r.qta} coupon · ${esc(r.da)}<br><span class="chip ${r.stato === 'evasa' ? 'ok' : 'warn'}">${r.stato === 'evasa' ? 'Assegnati il ' + formatData(r.evasa) : 'In attesa di Baxi'}</span>${r.stato === 'evasa' ? '' : `<br><button class="btn btn-secondary" data-cpev="${r.id}" style="margin-top:6px;padding:4px 10px">Simula assegnazione da Baxi (demo)</button>`}</span><span class="data">${formatData(r.data)}</span></div>`).join('') : '') +
@@ -109,17 +109,32 @@ function drawCaldaie() {
     `<button class="btn btn-secondary btn-block" id="xlsxBtn" style="margin-top:12px">Scarica in Excel (.xlsx)</button><div class="count-hint" id="xlsxMsg" role="status"></div></div>`;
   document.getElementById('xlsxBtn').addEventListener('click', () => { document.getElementById('xlsxMsg').textContent = window.tr ? window.tr("Demo: l'export Excel arriverà con la versione collegata a Microsoft Dynamics.") : "Demo: l'export Excel arriverà con la versione collegata a Microsoft Dynamics."; });
 }
+function statoRecensione(f) {
+  if (f.segnalata) return '<span class="chip warn">Segnalata a Baxi</span>';
+  const s = f.stato || 'confermata';
+  return s === 'confermata' ? '<span class="chip ok">Pubblicata</span>' : s === 'da_confermare' ? '<span class="chip warn">In attesa di conferma via email</span>' : '<span class="chip warn">Non pubblicata: email diversa da quella registrata</span>';
+}
 function drawFeedback() {
-  const l = feedbackDelCentro(centroId), media = k => l.length ? (l.reduce((a, f) => a + f[k], 0) / l.length).toFixed(1).replace('.', localStorage.getItem('caldaia_lang') === 'en' ? '.' : ',') : '—';
-  document.getElementById('fb').innerHTML = `<div class="card"><h2>Feedback dei clienti</h2>` + (l.length ? `<div class="stat-grid"><div class="stat"><b>${media('prodotto')}</b><span>prodotto (media su 5)</span></div><div class="stat"><b>${media('servizio')}</b><span>servizio (media su 5)</span></div></div>` +
+  const l = feedbackDelCentro(centroId), ok = l.filter(feedbackPubblicato), media = k => ok.length ? (ok.reduce((a, f) => a + f[k], 0) / ok.length).toFixed(1).replace('.', localStorage.getItem('caldaia_lang') === 'en' ? '.' : ',') : '—';
+  document.getElementById('fb').innerHTML = `<div class="card"><h2>Feedback dei clienti</h2>` + (l.length ? `<div class="stat-grid"><div class="stat"><b>${media('prodotto')}</b><span>prodotto (media su 5)</span></div><div class="stat"><b>${media('servizio')}</b><span>servizio (media su 5)</span></div></div><p class="count-hint" style="margin-top:0">Le medie contano solo le recensioni pubblicate: confermate dal cliente con l'email registrata e non segnalate a Baxi.</p>` +
     l.slice(0, 8).map(f => `<div class="plan"><div class="data-row"><a href="caldaia.html?id=${encodeURIComponent(f.matricola)}">${esc(f.matricola)}</a><span class="data">${formatData(f.data)}</span></div>
       <div class="fb-row"><span>Prodotto</span><span class="fb-stars" aria-label="${f.prodotto} su 5">${stelleTesto(f.prodotto)}</span></div><div class="fb-row"><span>Servizio</span><span class="fb-stars" aria-label="${f.servizio} su 5">${stelleTesto(f.servizio)}</span></div>
-      <div class="count-hint" style="margin:4px 0 0">${esc(TEMI_FEEDBACK[f.tema] || f.tema)} · ${esc(f.nome)}${f.diverso ? ' <span class="chip warn">Diverso dal proprietario</span>' : ''}</div>${f.commento ? `<p style="margin:6px 0 0;line-height:1.45">${esc(f.commento)}</p>` : ''}</div>`).join('') : '<div class="empty-state" style="padding:12px 0">Nessun feedback ricevuto.</div>') + `</div>`;
+      <div class="count-hint" style="margin:4px 0 0">${esc(TEMI_FEEDBACK[f.tema] || f.tema)} · ${esc(f.nome)}</div><div style="margin-top:6px">${statoRecensione(f)}</div>${f.commento ? `<p style="margin:6px 0 0;line-height:1.45">${esc(f.commento)}</p>` : ''}${f.segnalata ? `<div class="alert warn" style="margin:8px 0 0">Segnalata a Baxi il ${formatData(f.segnalata.data)}: esclusa dalla media fino alla verifica di Baxi.</div>` : feedbackPubblicato(f) ? `<button class="btn btn-secondary" data-segnala="${f.id}" style="margin-top:8px">Segnala a Baxi</button>` : ''}</div>`).join('') : '<div class="empty-state" style="padding:12px 0">Nessun feedback ricevuto.</div>') + `</div>`;
+  // Segnalazione con motivo: la recensione esce dalla media finché Baxi non la verifica
+  document.querySelectorAll('[data-segnala]').forEach(b => b.addEventListener('click', () => {
+    const box = document.createElement('div'); box.className = 'seg-box';
+    box.innerHTML = `<label>Motivo della segnalazione</label><select class="seg-mot"><option>Contenuto offensivo</option><option>Non riguarda il centro</option><option>Cliente non riconosciuto</option><option>Altro</option></select>
+      <div style="display:flex;gap:10px;margin-top:8px"><button class="btn btn-secondary seg-no" style="flex:1">Annulla</button><button class="btn btn-primary seg-ok" style="flex:2">Conferma segnalazione</button></div>`;
+    b.replaceWith(box);
+    box.querySelector('.seg-no').addEventListener('click', () => drawFeedback());
+    box.querySelector('.seg-ok').addEventListener('click', () => { if (segnalaFeedback(b.dataset.segnala, box.querySelector('.seg-mot').value)) { drawFeedback(); drawAudit(); } });
+    box.querySelector('.seg-mot').focus();
+  }));
 }
 function drawStats() {
   const d = getDb(), bs = Object.values(d.caldaie).filter(c => c.centro_id === centroId && c.stato !== 'rottamata');
   const seg = bs.flatMap(c => c.segnalazioni || []), auto = seg.filter(s => s.stato === 'risolta autonomamente').length, cod = {};
-  seg.forEach(s => { cod[s.codice] = (cod[s.codice] || 0) + 1; });
+  seg.forEach(s => { if (s.codice) cod[s.codice] = (cod[s.codice] || 0) + 1; });
   const top = Object.entries(cod).sort((a, b) => b[1] - a[1]).slice(0, 5), max = top.length ? top[0][1] : 1, sem = { ok: 0, warn: 0, bad: 0 };
   bs.forEach(c => { const s = coperturaRicambi(c); if (sem[s.cls] !== undefined) sem[s.cls]++; });
   const ritardo = bs.filter(c => { const pm = prossimaManutenzione(c); return pm && giorniA(pm) < 0; }).length;
@@ -139,7 +154,7 @@ function drawSegn() {
   const cls = { 'inviata al centro': 'warn', 'in carico': 'warn', 'chiusa': 'ok' };
   segn.innerHTML = `<div class="card"><h2>Segnalazioni guasto</h2>` + (rows.length ? rows.map(({ c, g, i }) => {
     const here = chiudi && chiudi.m === c.matricola && chiudi.i === i, at = `data-m="${esc(c.matricola)}" data-ix="${i}"`;
-    const info = `<div class="plan"><div class="data-row"><span><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a> — ${esc(g.codice || '—')}</span><span class="chip ${cls[g.stato] || 'warn'}">${esc(g.stato)}</span></div><div class="count-hint" style="margin:0 0 8px">${formatData(g.data)}${g.descrizione ? '<br>' + esc(g.descrizione) : ''}${g.nome ? '<br>' + esc(g.nome) + ' · ' + esc(g.email || '') : ''}${g.contatto ? '<br>Tel. ' + esc(g.contatto) : ''}${g.diverso ? '<br><span class="mail-warn">Richiedente diverso dal proprietario</span>' : ''}</div>`;
+    const info = `<div class="plan"><div class="data-row"><span><a href="${BRANDS[c.marchio || 'baxi'].page}?id=${encodeURIComponent(c.matricola)}">${esc(c.matricola)}</a> — ${esc(g.codice || 'Senza codice')}</span><span class="chip ${cls[g.stato] || 'warn'}">${esc(g.stato)}</span></div><div class="count-hint" style="margin:0 0 8px">${formatData(g.data)}${g.descrizione ? '<br>' + esc(g.descrizione) : ''}${g.nome ? '<br>' + esc(g.nome) + ' · ' + esc(g.email || '') : ''}${g.contatto ? '<br>Tel. ' + esc(g.contatto) : ''}${g.diverso ? '<br><span class="mail-warn">Richiedente diverso dal proprietario</span>' : ''}</div>`;
     if (here) return info + `<label for="motivoSel">Motivo della chiusura</label><select id="motivoSel">${MOTIVI_CHIUSURA.map(x => `<option value="${x}">${x}</option>`).join('')}</select><label for="motivoNote">Note</label><input type="text" id="motivoNote"><div class="count-hint">Il motivo viene registrato nello storico e non è mostrato al cliente.</div><div style="display:flex;gap:10px;margin-top:10px"><button class="btn btn-primary" style="flex:1" data-sgc="ok">Conferma chiusura</button><button class="btn btn-secondary" style="flex:1" data-sgc="no">Annulla</button></div></div>`;
     if (g.stato === 'chiusa') return info + '</div>';
     return info + (g.stato === 'inviata al centro' ? `<button class="btn btn-secondary btn-block" style="margin-bottom:8px" data-sg="in carico" ${at}>Prendi in carico</button>` : '') + `<button class="btn btn-primary btn-block" data-sg="apri" ${at}>Chiudi segnalazione</button></div>`;
@@ -168,10 +183,17 @@ inst.addEventListener('click', e => {
   if (!g('nsRag') || !g('nsRef') || !g('nsPiva') || !g('nsTel')) { alert('Compila ragione sociale, referente, partita IVA e telefono.'); return; }
   if (aggiungiInstallatore(centroId, { ragione: g('nsRag'), referente: g('nsRef'), piva: g('nsPiva'), telefono: g('nsTel'), email: g('nsMail') })) { drawInst(); drawAudit(); }
 });
+// Team: un solo master (riceve le email del centro); si aggiungono tecnici e impiegati amministrativi, con email e telefono
 function drawTeam() {
-  const d = getDb(), me = who.value, mem = d.tecnici.filter(t => t.centro_id === centroId);
-  team.innerHTML = `<div class="card"><h2>Team del centro</h2>` + mem.map(t => `<div class="data-row" style="align-items:center"><span>${t.nome}${t.id === me ? ' (tu)' : ''}</span><span style="display:flex;gap:6px"><select data-role="${t.id}" style="width:auto" ${t.id === me ? 'disabled' : ''}><option ${t.ruolo === 'tecnico' ? 'selected' : ''}>tecnico</option><option ${t.ruolo === 'master' ? 'selected' : ''}>master</option></select><button class="btn btn-secondary" data-rm="${t.id}" ${t.id === me ? 'disabled' : ''}>Rimuovi</button></span></div>`).join('') +
-    `<label>Nuovo membro</label><div class="field-row"><div><input type="text" id="newName" placeholder="Nome e cognome"></div><div><select id="newRole"><option>tecnico</option><option>master</option></select></div></div><button class="btn btn-primary btn-block" id="addTech" style="margin-top:12px">Aggiungi al team</button><div class="count-hint">Non puoi modificare o rimuovere te stesso.</div></div>`;
+  const d = getDb(), me = d.tecnici.find(x => x.id === who.value), mem = d.tecnici.filter(t => t.centro_id === centroId), puo = me && me.ruolo === 'master';
+  const ruoloSel = t => t.ruolo === 'master' ? '<span class="chip ok">Master</span>' : puo ? `<select data-role="${t.id}" aria-label="Ruolo di ${esc(t.nome)}"><option value="tecnico"${t.ruolo === 'tecnico' ? ' selected' : ''}>Tecnico</option><option value="amministrativo"${t.ruolo === 'amministrativo' ? ' selected' : ''}>Impiegato amministrativo</option></select>` : `<span class="chip">${RUOLI[t.ruolo] || t.ruolo}</span>`;
+  team.innerHTML = `<div class="card"><h2>Team del centro</h2>` + mem.map(t => `<div class="plan team-m"><div class="data-row" style="align-items:center"><strong>${esc(t.nome)}${t.id === who.value ? ' (tu)' : ''}</strong>${ruoloSel(t)}</div>
+      ${puo && t.ruolo !== 'master' ? `<div class="field-row"><div><label>Email</label><input type="text" data-email="${t.id}" value="${esc(t.email || '')}" inputmode="email"></div><div><label>Telefono</label><input type="text" data-tel="${t.id}" value="${esc(t.telefono || '')}" inputmode="tel"></div></div><button class="btn btn-secondary" data-rm="${t.id}" style="margin-top:8px">Rimuovi dal team</button>`
+        : `<div class="count-hint" style="margin:4px 0 0">${esc(t.email || '—')} · ${esc(t.telefono || '—')}</div>`}</div>`).join('') +
+    (puo ? `<h3>Nuovo membro</h3><div class="field-row"><div><label for="newName">Nome e cognome *</label><input type="text" id="newName"></div><div><label for="newRole">Ruolo *</label><select id="newRole"><option value="tecnico">Tecnico</option><option value="amministrativo">Impiegato amministrativo</option></select></div></div>
+      <div class="field-row"><div><label for="newMail">Email *</label><input type="text" id="newMail" inputmode="email"></div><div><label for="newTel">Telefono *</label><input type="text" id="newTel" inputmode="tel"></div></div>
+      <button class="btn btn-primary btn-block" id="addTech" style="margin-top:12px">Aggiungi al team</button><div class="count-hint" id="teamMsg" role="status">Il centro ha un solo master: riceve tutte le email del centro. L'impiegato amministrativo vede l'area master ma non gestisce il team.</div>`
+      : `<p class="count-hint">Solo il master può modificare il team.</p>`) + `</div>`;
 }
 function draw() {
   const cen = getCentro(centroId), pub = cen.piani_pubblicati === true;
@@ -217,14 +239,23 @@ main.addEventListener('click', e => {
   else if (t.id === 'save') { salvaPiani(centroId, piani); drawAudit(); document.getElementById('msg').textContent = 'Bozza salvata. Per renderla visibile ai clienti, pubblica i piani.'; }
 });
 function mutaTeam(fn, az) { const d = getDb(); fn(d); saveDb(d); drawTeam(); logAudit(centroId, az || 'Team aggiornato'); drawAudit(); }
-team.addEventListener('change', e => { const id = e.target.dataset.role; if (id) mutaTeam(d => { d.tecnici.find(t => t.id === id).ruolo = e.target.value; }, 'Ruolo modificato'); });
+team.addEventListener('change', e => {
+  const t = e.target, msg = document.getElementById('teamMsg'), tr = window.tr || (x => x);
+  if (t.dataset.role) mutaTeam(d => { d.tecnici.find(x => x.id === t.dataset.role).ruolo = t.value; }, 'Ruolo modificato');
+  else if (t.dataset.email) { if (!emailValida(t.value)) { msg.textContent = tr('Email non valida: la modifica non è stata salvata.'); msg.classList.add('form-err'); return; } mutaTeam(d => { d.tecnici.find(x => x.id === t.dataset.email).email = t.value.trim(); }, 'Contatti del membro aggiornati'); }
+  else if (t.dataset.tel) { if (t.value.replace(/\D/g, '').length < 6) { msg.textContent = tr('Telefono non valido: la modifica non è stata salvata.'); msg.classList.add('form-err'); return; } mutaTeam(d => { d.tecnici.find(x => x.id === t.dataset.tel).telefono = t.value.trim(); }, 'Contatti del membro aggiornati'); }
+});
 team.addEventListener('click', e => {
-  const rm = e.target.dataset.rm;
-  if (rm && confirm('Rimuovere questo membro dal team?')) mutaTeam(d => { d.tecnici = d.tecnici.filter(t => t.id !== rm); }, 'Membro rimosso dal team');
+  const rm = e.target.dataset.rm, tr = window.tr || (x => x);
+  if (rm && confirm(tr('Rimuovere questo membro dal team?'))) mutaTeam(d => { d.tecnici = d.tecnici.filter(t => t.id !== rm); }, 'Membro rimosso dal team');
   else if (e.target.id === 'addTech') {
-    const nome = document.getElementById('newName').value.trim(); if (!nome) { alert('Inserisci il nome.'); return; }
-    const ruolo = document.getElementById('newRole').value;
-    mutaTeam(d => d.tecnici.push({ id: 't' + Date.now(), nome, centro_id: centroId, ruolo }), 'Membro aggiunto al team');
+    const v = id => document.getElementById(id).value.trim(), msg = document.getElementById('teamMsg');
+    const err = x => { msg.textContent = tr(x); msg.classList.add('form-err'); };
+    if (!nomeValido(v('newName'))) return err('Inserisci nome e cognome.');
+    if (!emailValida(v('newMail'))) return err('Inserisci un indirizzo email valido.');
+    if (v('newTel').replace(/\D/g, '').length < 6) return err('Inserisci un numero di telefono valido.');
+    const ruolo = v('newRole') === 'amministrativo' ? 'amministrativo' : 'tecnico';
+    mutaTeam(d => d.tecnici.push({ id: 't' + Date.now(), nome: v('newName'), centro_id: centroId, ruolo, email: v('newMail'), telefono: v('newTel') }), 'Membro aggiunto al team');
   }
 });
 load();

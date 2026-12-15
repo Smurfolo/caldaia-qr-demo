@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il tuo profilo</title>
+<link rel="stylesheet" href="style.css">
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><strong>Caldaia</strong> · area tecnici</div>
+    <div class="hdr-actions"><a class="brand" href="staff.html" style="text-decoration:none">← area tecnici</a><span id="authBox" class="brand"></span></div>
+  </header>
+  <div id="out"></div>
+</div>
+<script src="app.js"></script>
+<script>
+// Solo tecnici e master. La firma viene aggiunta a relazioni di intervento e certificati di prima accensione.
+if (!currentStaff()) { location.replace('login.html?next=profilo.html'); throw new Error('redirect'); }
+renderAuthBox(document.getElementById('authBox'));
+const esc = escHtml;
+let firma = null, sporca = false;
+function draw() {
+  const me = currentStaff(), cen = getCentro(me.centro_id);
+  document.getElementById('out').innerHTML =
+    `<div class="card"><h1>${esc(me.nome)}</h1><p class="lede" style="margin:0">${RUOLI[me.ruolo] || me.ruolo} · ${esc(cen ? cen.nome : '')}</p></div>
+    <div class="card"><h2>La tua firma</h2><p style="margin:0 0 12px;line-height:1.5">Viene aggiunta in automatico, accanto a quella del cliente, a ogni relazione di intervento e certificato di prima accensione.</p>` +
+    (me.firma ? `<div class="sig-saved"><img src="${me.firma}" alt="La tua firma"><span><span class="chip ok">Registrata</span><br><small>Il ${formatData(me.firma_data)}</small></span></div><h3>Sostituisci la firma</h3>` : `<div class="alert warn">Firma non ancora registrata: senza firma non puoi salvare interventi e prime accensioni.</div>`) +
+    `<canvas class="sig" id="pad" width="600" height="180" aria-label="Spazio per la tua firma"></canvas>
+    <div style="display:flex;gap:10px;margin-top:10px"><button class="btn btn-secondary" id="clr" style="flex:1">Cancella</button><button class="btn btn-primary" id="save" style="flex:2">Salva firma</button></div>
+    <div class="count-hint" id="msg" role="status"></div></div>`;
+  const pad = document.getElementById('pad'), ctx = pad.getContext('2d'); let on = false; firma = null; sporca = false;
+  ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.strokeStyle = getComputedStyle(document.body).color || '#000';
+  const pt = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+  pad.addEventListener('pointerdown', e => { on = true; pad.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pt(e)); });
+  pad.addEventListener('pointermove', e => { if (!on) return; ctx.lineTo(...pt(e)); ctx.stroke(); sporca = true; });
+  const end = () => { if (on && sporca) firma = pad.toDataURL('image/png'); on = false; };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointerleave', end);
+  document.getElementById('clr').addEventListener('click', () => { ctx.clearRect(0, 0, pad.width, pad.height); firma = null; sporca = false; });
+  document.getElementById('save').addEventListener('click', () => {
+    const msg = document.getElementById('msg'), t = window.tr || (x => x);
+    if (!firma) { msg.textContent = t('Firma nello spazio qui sopra prima di salvare.'); msg.classList.add('form-err'); return; }
+    salvaFirmaTecnico(me.id, firma); draw();
+    const m2 = document.getElementById('msg'); m2.textContent = t('Firma salvata.'); m2.scrollIntoView({ block: 'center' });
+  });
+}
+draw();
+</script>
+</body>
+</html>

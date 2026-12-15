@@ -62,7 +62,7 @@ function segnalazioniAperteCard(c, cid) {
   if (!c.centro_id || c.centro_id !== cid || c.stato === 'rottamata') return '';
   const ap = segnalazioniAperte(c); if (!ap.length) return '';
   const gar = inGaranzia(c);
-  return `<div class="card sg-open"><h2>Segnalazione guasto aperta</h2>` + ap.map(({ g, i }) => `<div class="plan"><div class="data-row"><strong>${esc(g.codice || '—')}</strong><span class="chip warn">${esc(g.stato)}</span></div><div class="count-hint" style="margin:0 0 8px">${formatData(g.data)}${g.descrizione ? '<br>' + esc(g.descrizione) : ''}${g.nome ? '<br>' + esc(g.nome) + ' · ' + esc(g.email || '') : ''}${g.contatto ? '<br>Tel. ' + esc(g.contatto) : ''}${g.diverso ? '<br><span class="mail-warn">Richiedente diverso dal proprietario</span>' : ''}</div>` +
+  return `<div class="card sg-open"><h2>Segnalazione guasto aperta</h2>` + ap.map(({ g, i }) => `<div class="plan"><div class="data-row"><strong>${esc(g.codice || 'Senza codice')}</strong><span class="chip warn">${esc(g.stato)}</span></div><div class="count-hint" style="margin:0 0 8px">${formatData(g.data)}${g.descrizione ? '<br>' + esc(g.descrizione) : ''}${g.nome ? '<br>' + esc(g.nome) + ' · ' + esc(g.email || '') : ''}${g.contatto ? '<br>Tel. ' + esc(g.contatto) : ''}${g.diverso ? '<br><span class="mail-warn">Richiedente diverso dal proprietario</span>' : ''}</div>` +
     (g.stato === 'inviata al centro' ? `<button class="btn btn-secondary btn-block" data-act="sg-presa" data-ix="${i}" style="margin-bottom:8px">Prendi in carico</button>` : '') +
     (gar ? `<div class="alert info" style="margin:0 0 8px">Caldaia in garanzia: per chiudere serve la relazione di intervento (ricambi e codici SCMA).</div><button class="btn btn-primary btn-block" data-act="sg-relazione" data-ix="${i}">Chiudi con relazione di intervento</button>`
       : `<div class="alert warn" style="margin:0 0 8px">Caldaia non coperta da garanzia: chiusura semplice.</div><button class="btn btn-primary btn-block" data-act="sg-semplice" data-ix="${i}">Chiusura semplice</button>`) + `</div>`).join('') + `</div>`;
@@ -73,7 +73,7 @@ function pianoAlertHtml(c) {
 }
 function interventoForm(c) {
   const gar = inGaranzia(c), rel = uCtx.rel != null ? (c.segnalazioni || [])[uCtx.rel] : null;
-  return `<div class="card wide"><h2>${rel ? 'Relazione di intervento' : 'Registra intervento'}</h2>${rel ? `<div class="alert warn" style="margin:0 0 12px">Chiusura della segnalazione ${esc(rel.codice || '')} (${formatData(rel.data)})</div>` : ''}<div class="alert info" style="margin:0 0 4px"><div class="data-row"><span class="k">Modello</span><span class="v">${esc(c.tipo)}</span></div><div class="data-row"><span class="k">Matricola</span><span class="v">${esc(c.matricola)}</span></div><div class="data-row"><span class="k">Codice prodotto</span><span class="v">${esc(c.codice_prodotto || '—')}</span></div><div class="data-row"><span class="k">Cliente</span><span class="v">${esc(c.utente.nome)}</span></div></div>
+  return `<div class="card wide"><h2>${rel ? 'Relazione di intervento' : 'Registra intervento'}</h2>${rel ? `<div class="alert warn" style="margin:0 0 12px">Chiusura della segnalazione ${esc(rel.codice || 'senza codice')} (${formatData(rel.data)})</div>` : ''}<div class="alert info" style="margin:0 0 4px"><div class="data-row"><span class="k">Modello</span><span class="v">${esc(c.tipo)}</span></div><div class="data-row"><span class="k">Matricola</span><span class="v">${esc(c.matricola)}</span></div><div class="data-row"><span class="k">Codice prodotto</span><span class="v">${esc(c.codice_prodotto || '—')}</span></div><div class="data-row"><span class="k">Cliente</span><span class="v">${esc(c.utente.nome)}</span></div></div>
     <label for="intTipo">Tipo di intervento</label><select id="intTipo"><option value="Manutenzione ordinaria">Manutenzione ordinaria</option><option value="Controllo fumi">Controllo fumi</option><option value="Riparazione" ${rel ? 'selected' : ''}>Riparazione</option><option value="Sostituzione ricambi">Sostituzione ricambi</option><option value="Altro">Altro</option></select>
     <div class="count-hint">Registra tutte le manutenzioni: se la manutenzione obbligatoria del primo anno non viene fatta, decade anche la garanzia convenzionale.</div>
     <label for="intData">Data intervento</label><input type="date" id="intData" value="${isoOff(0)}">
@@ -86,7 +86,7 @@ function interventoForm(c) {
     <label for="intNote">Note</label><textarea id="intNote" rows="3"></textarea>
     <h3>Firma del cliente</h3><div class="count-hint" style="margin-top:0">Il cliente firma per presa visione dell'intervento e dei ricambi utilizzati.</div>
     <canvas class="sig" id="sigPad" width="600" height="180" aria-label="Spazio per la firma del cliente"></canvas><button class="btn btn-secondary" id="sigClear" style="margin-top:8px">Cancella firma</button>
-    <div class="svc-grid" style="margin-top:10px"><label><input type="checkbox" id="intAssente"><span>Cliente non presente: firma non raccolta (spiega il motivo nelle note)</span></label></div>
+    ${firmaTecnicoHtml()}
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-primary" style="flex:1" data-act="int-save">Salva intervento</button><button class="btn btn-secondary" style="flex:1" data-act="int-annulla">Annulla</button></div></div>`;
 }
 const SCMA_LBL = { S: 'S — Symptom', C: 'C — Componenti', M: 'M — Mode', A: 'A — Action' };
@@ -115,19 +115,19 @@ function feedbackView(back) {
 function garanziaUtenteHtml(c, centro) {
   const gb = c.garanzia_baxi;
   if (gb) { const s = statoScadenza(gb.fine), att = giorniA(gb.fine) >= 0;
-    return `<div class="card"><h2>Garanzia Baxi</h2><p style="margin:0 0 8px"><span class="chip ${att ? 'ok' : 'warn'}">${att ? 'Attiva fino al ' + formatData(gb.fine) : 'Terminata il ' + formatData(gb.fine)}</span></p><p class="count-hint" style="margin:0">${gb.canale === 'contratto' ? 'Attivata con il contratto di manutenzione' : 'Attivata alla prima accensione'}. Resta valida solo con la manutenzione annuale.</p></div>`; }
+    return `<div class="card"><h2>Copertura ricambi estesa</h2><p style="margin:0 0 8px"><span class="chip ${att ? 'ok' : 'warn'}">${att ? 'Attiva fino al ' + formatData(gb.fine) : 'Terminata il ' + formatData(gb.fine)}</span></p><p class="count-hint" style="margin:0">${gb.canale === 'contratto' ? 'Attivata con il contratto di manutenzione' : 'Attivata alla prima accensione'}. Resta valida solo con la manutenzione annuale.</p></div>`; }
   const id = idoneitaGaranziaBaxi(c);
-  if (id.ok && c.richiesta_gb) return `<div class="card"><h2>Garanzia Baxi</h2><p style="margin:0"><span class="chip warn">Richiesta inviata il ${formatData(c.richiesta_gb.data)}</span></p><p class="count-hint" style="margin:8px 0 0">Il centro assistenza la attiverà a breve.</p></div>`;
-  if (id.ok && c.piano_attivo) return `<div class="card"><h2>Garanzia Baxi</h2><p class="lede" style="margin:0 0 12px">Ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale. Puoi richiederla entro il ${formatData(id.entro)}: la attiva il tuo centro assistenza.</p><button class="btn btn-primary btn-block" data-act="gb-richiedi">Richiedi l'attivazione</button></div>`;
-  if (id.ok && c.richiesta_piano && (c.richiesta_piano.gb || c.richiesta_piano.coupon)) return `<div class="card"><h2>Garanzia Baxi</h2><p style="margin:0"><span class="chip warn">Richiesta con il piano di manutenzione</span></p><p class="count-hint" style="margin:8px 0 0">Si attiva quando il centro conferma il contratto.</p></div>`;
-  if (!id.ok) return id.entro ? `<div class="card"><h2>Garanzia Baxi</h2><p class="count-hint" style="margin:0">${id.motivo}</p></div>` : '';
-  return `<div class="card"><h2>Garanzia Baxi</h2><p class="lede" style="margin:0">Ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale. Puoi richiederla quando scegli un piano di manutenzione, entro il ${formatData(id.entro)}.</p></div>`;
+  if (id.ok && c.richiesta_gb) return `<div class="card"><h2>Copertura ricambi estesa</h2><p style="margin:0"><span class="chip warn">Richiesta inviata il ${formatData(c.richiesta_gb.data)}</span></p><p class="count-hint" style="margin:8px 0 0">Il centro assistenza la attiverà a breve.</p></div>`;
+  if (id.ok && c.piano_attivo) return `<div class="card"><h2>Copertura ricambi estesa</h2><p class="lede" style="margin:0 0 12px">Ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale. Puoi richiederla entro il ${formatData(id.entro)}: la attiva il tuo centro assistenza.</p><button class="btn btn-primary btn-block" data-act="gb-richiedi">Richiedi l'attivazione</button></div>`;
+  if (id.ok && c.richiesta_piano && (c.richiesta_piano.gb || c.richiesta_piano.coupon)) return `<div class="card"><h2>Copertura ricambi estesa</h2><p style="margin:0"><span class="chip warn">Richiesta con il piano di manutenzione</span></p><p class="count-hint" style="margin:8px 0 0">Si attiva quando il centro conferma il contratto.</p></div>`;
+  if (!id.ok) return id.entro ? `<div class="card"><h2>Copertura ricambi estesa</h2><p class="count-hint" style="margin:0">${id.motivo}</p></div>` : '';
+  return `<div class="card"><h2>Copertura ricambi estesa</h2><p class="lede" style="margin:0">Ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale. Puoi richiederla quando scegli un piano di manutenzione, entro il ${formatData(id.entro)}.</p></div>`;
 }
 function pianoConfermaView(c, centro, back) {
   const p = (centro.piani || []).find(x => x.id === uCtx.pianoSel); if (!p) return back;
   const id = idoneitaGaranziaBaxi(c);
   return `<div class="card wide"><h2>Richiedi il piano ${esc(p.nome)}</h2><p class="lede">${esc(centro.nome)} · ${euro(p.prezzo)}</p><ul class="plain">${descrPiano(p).map(x => `<li>${x}</li>`).join('')}</ul>` +
-    (id.ok ? `<h3>Garanzia Baxi</h3><div class="svc-grid"><label><input type="checkbox" id="gbAdd"><span>Richiedi anche la Garanzia Baxi: ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento</span></label></div>
+    (id.ok ? `<h3>Copertura ricambi estesa</h3><div class="svc-grid"><label><input type="checkbox" id="gbAdd"><span>Richiedi anche la Copertura ricambi estesa: ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento</span></label></div>
       <div class="count-hint">La attiva il centro assistenza quando conferma il contratto. Richiedibile fino al ${formatData(id.entro)}.</div>` : '') +
     `<p class="count-hint" style="margin:14px 0 0">Il centro assistenza riceve la richiesta e la conferma. Riceverai una email con l'esito (demo).</p>
     <button class="btn btn-primary btn-block" data-act="piano-invia" style="margin-top:14px">Invia richiesta</button>${back}</div>`;
@@ -136,7 +136,7 @@ function allarmiView(caldaia, back) {
   const M = modelloAllarmi(caldaia), al = uCtx.al, x = al && M.byCode[al.code], nome = M.nomi;
   let h = `<div class="card wide"><h2>Segnala un guasto</h2><p class="lede">Seleziona il codice mostrato sul display: il messaggio di riferimento compare subito.</p><div class="alm-menus">` +
     ['H', 'E', 'A'].map(l => `<div class="alm-menu alm-${l}"><label for="alm${l}">${nome[l]}</label><select id="alm${l}" data-alm="${l}"><option value="">Scegli il codice…</option>${codiciPerLettera(M, l).map(c => `<option value="${c.c}" ${al && al.code === c.c ? 'selected' : ''}>${c.c} — ${esc(c.d)}</option>`).join('')}</select></div>`).join('') +
-    `</div>${back}</div>`;
+    `</div><div class="no-alm"><h3>La caldaia non mostra allarmi?</h3><p class="count-hint" style="margin-top:0">Rumori, acqua calda che non arriva, perdite, radiatori freddi: descrivi il problema e il centro assistenza ti ricontatta.</p><button class="btn btn-secondary btn-block" data-act="no-allarme">Richiedi un intervento senza codice</button></div>${back}</div>`;
   if (!x) return h;
   const m = M.msg[x.t], g = x.guida;
   h += `<div class="alert ${m.cls} alm-msg"><strong>${m.titolo}</strong>${m.testo.map(p => `<p>${p}</p>`).join('')}</div>`;
@@ -181,10 +181,10 @@ function renderUtente(caldaia) {
     <div style="display:flex;gap:10px"><button class="btn btn-primary" style="flex:1" data-act="si">Sì</button><button class="btn btn-secondary" style="flex:1" data-act="no">No</button></div>${back}</div>`; }
   if (uView === 'risolto') return head + `<div class="card"><span class="chip ok">Risolto</span><p class="lede" style="margin-top:12px">Ottimo, non serve chiamare il tecnico. Se il codice ricompare, segnalalo di nuovo.</p><button class="btn btn-primary btn-block" data-act="risolto-fine">Chiudi</button></div>`;
   if (uView === 'gas') return head + `<div class="card"><span class="chip warn">Emergenza gas</span><p style="line-height:1.5;margin-top:12px">Chiudi il rubinetto del gas, apri le finestre, non usare interruttori né fiamme, esci dall'abitazione e chiama il pronto intervento del distributore (sulla bolletta) o il 112.</p>${back}</div>`;
-  if (uView === 'invia-guasto') return head + `<div class="card"><h2>Serve un tecnico</h2><p class="lede">Codice ${esc(uCtx.code)}: non risolvibile in autonomia. Contatta ${centro.nome} o lascia una segnalazione.</p>
+  if (uView === 'invia-guasto') return head + `<div class="card">${uCtx.code ? `<h2>Serve un tecnico</h2><p class="lede">Codice ${esc(uCtx.code)}: non risolvibile in autonomia. Contatta ${centro.nome} o lascia una segnalazione.</p>` : `<h2>Richiesta di intervento</h2><p class="lede">Nessun codice sul display: descrivi il problema e ${centro.nome} ti ricontatta per fissare l'intervento.</p>`}
     <a class="btn btn-primary btn-block" style="margin-bottom:12px" href="tel:${centro.telefono.replace(/\s/g, '')}">Chiama</a>
     <label for="gNome">Nome e cognome *</label><input type="text" id="gNome"><label for="gMail">Email *</label><input type="text" id="gMail">
-    <label for="gDesc">Descrizione</label><input type="text" id="gDesc"><label for="gTel">Telefono per essere richiamato</label><input type="text" id="gTel">
+    ${uCtx.code ? '<label for="gDesc">Descrizione</label><input type="text" id="gDesc">' : '<label for="gDesc">Descrivi il problema *</label><textarea id="gDesc" rows="4" placeholder="es. la caldaia fa rumore all\'accensione"></textarea>'}<label for="gTel">Telefono per essere richiamato</label><input type="text" id="gTel">
     ${privHtml('gPriv')}<button class="btn btn-primary btn-block" data-act="invia-guasto" style="margin-top:14px">Invia segnalazione</button>${back}</div>`;
   if (uView === 'guasto-ok') return head + `<div class="card"><span class="chip ok">Segnalazione inviata</span><p class="lede" style="margin-top:12px">${centro.nome} è stato avvisato.</p>${mailHtml(uCtx.mail)}${back}</div>`;
   if (uView === 'scrivi') { const s = uCtx.sc; return head + (s.mail ? `<div class="card"><span class="chip ok">Richiesta inviata</span><p class="lede" style="margin:12px 0 0">${centro.nome} è stato avvisato.</p>${mailHtml(s.mail)}${back}</div>` : `<div class="card wide"><h2>Scrivi al centro assistenza</h2><p class="lede">Oggetto: <strong>${esc(s.oggetto)}</strong></p><label for="sNome">Nome e cognome *</label><input type="text" id="sNome"><label for="sMail">Email *</label><input type="text" id="sMail"><label for="sTesto">Richiesta *</label><textarea id="sTesto" rows="4"></textarea>${privHtml('sPriv')}<button class="btn btn-primary btn-block" data-act="scrivi-invia" style="margin-top:14px">Invia</button>${back}</div>`); }
@@ -215,11 +215,15 @@ function renderUtente(caldaia) {
     <div class="data-row"><span class="k">Zona</span><span class="v">${centro.comune}</span></div>
     <button class="btn btn-primary btn-block" data-act="guasto" style="margin-top:16px">Segnala un guasto</button>
     <button class="btn btn-secondary btn-block" data-act="feedback" style="margin-top:10px">Lascia un feedback</button></div>`;
-  if (uCtx.fbOk) { html = head + `<div class="card flash" role="status"><span class="chip ok">Grazie</span><p style="margin:10px 0 0;line-height:1.5">Il tuo feedback è stato inviato a ${esc(centro.nome)}.</p></div>` + html.slice(head.length); uCtx.fbOk = false; }
+  if (uCtx.fbOk) {
+    const testo = uCtx.fbOk === 'non_verificata' ? `Il tuo feedback è arrivato a ${esc(centro.nome)}. Non verrà pubblicato tra le recensioni perché l'email non è quella registrata per questa caldaia.`
+      : uCtx.fbOk === 'confermata' ? 'Recensione confermata e pubblicata.' : 'Conferma la recensione dal link che ti abbiamo inviato via email: poi verrà pubblicata.';
+    html = head + `<div class="card flash" role="status"><span class="chip ok">Grazie</span><p style="margin:10px 0 0;line-height:1.5">${testo}</p></div>` + html.slice(head.length); uCtx.fbOk = false;
+  }
   html += semaforoHtml(caldaia) + scadenzeHtml(caldaia, centro) + garanziaUtenteHtml(caldaia, centro);
   const piani = centro.piani || [], pa = piani.find(p => p.id === caldaia.piano_attivo), rqp = caldaia.richiesta_piano, pr = rqp && piani.find(p => p.id === rqp.piano_id);
   if (pa) html += `<div class="card"><h2>Il tuo piano di manutenzione</h2><span class="chip ok">${esc(pa.nome)} attivo</span><ul class="plain">${descrPiano(pa).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
-  else if (pr) html += `<div class="card"><h2>Piano di manutenzione</h2><span class="chip warn">Richiesta "${esc(pr.nome)}" in attesa di conferma</span>${rqp.gb || rqp.coupon ? '<p class="count-hint">Con Garanzia Baxi richiesta</p>' : ''}${prefsHtml(rqp.prefs)}${MAILMSG}</div>`;
+  else if (pr) html += `<div class="card"><h2>Piano di manutenzione</h2><span class="chip warn">Richiesta "${esc(pr.nome)}" in attesa di conferma</span>${rqp.gb || rqp.coupon ? '<p class="count-hint">Con Copertura ricambi estesa richiesta</p>' : ''}${prefsHtml(rqp.prefs)}${MAILMSG}</div>`;
   else if (piani.length && centro.piani_pubblicati) html += `<div class="card"><h2>Piani di manutenzione</h2><button class="btn btn-primary btn-block" data-act="quiz" style="margin-bottom:12px">Scopri il piano più adatto alle tue esigenze</button>${piani.map(p => pianoCard(p)).join('')}</div>`;
   return html;
 }
@@ -233,6 +237,7 @@ function handleAct(act, b) {
   if (act === 'info') { const x = document.getElementById('infoBox'); x.style.display = x.style.display === 'none' ? 'block' : 'none'; return; }
   if (act === 'home') { uView = 'home'; uCtx.al = null; uCtx.sc = null; uCtx.mail = null; uCtx.rel = null; }
   else if (act === 'al-risolto') { aggiungiSegnalazione(matricola, { codice: uCtx.al.code, stato: 'risolta autonomamente' }); uCtx.al = null; uView = 'home'; }
+  else if (act === 'no-allarme') { uCtx.code = null; uView = 'invia-guasto'; }
   else if (act === 'al-persiste') { uCtx.code = uCtx.al.code; uView = 'invia-guasto'; }
   else if (act === 'avvio') uView = 'avvio-centri';
   else if (act === 'invia-avvio') {
@@ -255,14 +260,14 @@ function handleAct(act, b) {
     if (add && add.checked) { const v = verificaCoupon(val('gbCoupon'), getCaldaia(matricola).centro_id); if (!v.ok) { fail(v.msg); return; } cp = v.code; }
     decidiPiano(matricola, true);
     if (cp) attivaGaranziaBaxi(matricola, 'contratto', cp);
-    flash = cp ? 'Piano di manutenzione confermato e Garanzia Baxi attivata.' : 'Piano di manutenzione confermato.';
+    flash = cp ? 'Piano di manutenzione confermato e Copertura ricambi estesa attivata.' : 'Piano di manutenzione confermato.';
   }
   else if (act === 'gb-richiedi') richiediGaranziaBaxi(matricola);
   else if (act === 'gb-attiva') {
     const cc = getCaldaia(matricola), v = verificaCoupon(val('gbCouponT'), cc.centro_id);
     if (!v.ok) { fail(v.msg); return; }
-    if (!attivaGaranziaBaxi(matricola, 'contratto', v.code)) { fail('Garanzia Baxi non attivabile su questa caldaia.'); return; }
-    flash = `Garanzia Baxi attivata con il coupon ${v.code}.`;
+    if (!attivaGaranziaBaxi(matricola, 'contratto', v.code)) { fail('Copertura ricambi estesa non attivabile su questa caldaia.'); return; }
+    flash = `Copertura ricambi estesa attivata con il coupon ${v.code}.`;
   }
   else if (act === 'rifiuta-piano') { decidiPiano(matricola, false); flash = 'Richiesta del piano rifiutata.'; }
   else if (act === 'guasto') uView = 'guasto';
@@ -273,8 +278,9 @@ function handleAct(act, b) {
   else if (act === 'invia-guasto') {
     if (!nomeValido(val('gNome'))) { fail('Inserisci nome e cognome.'); return; }
     if (!emailValida(val('gMail'))) { fail('Inserisci un indirizzo email valido.'); return; }
+    if (!uCtx.code && val('gDesc').trim().length < 10) { fail('Descrivi il problema in qualche parola: aiuta il tecnico a prepararsi.'); return; }
     if (!document.getElementById('gPriv').checked) { fail('Per inviare la richiesta devi acconsentire al trattamento dei dati.'); return; }
-    uCtx.mail = inviaRichiesta(matricola, { tipo: 'guasto', codice: uCtx.code, oggetto: `Segnalazione guasto ${uCtx.code} — matricola ${matricola}`, nome: val('gNome').trim(), email: val('gMail').trim(), testo: val('gDesc').trim(), telefono: val('gTel').trim() });
+    uCtx.mail = inviaRichiesta(matricola, { tipo: 'guasto', codice: uCtx.code || null, oggetto: uCtx.code ? `Segnalazione guasto ${uCtx.code} — matricola ${matricola}` : `Richiesta di intervento senza codice errore — matricola ${matricola}`, nome: val('gNome').trim(), email: val('gMail').trim(), testo: val('gDesc').trim(), telefono: val('gTel').trim() });
     uView = 'guasto-ok';
   }
   else if (act === 'feedback') uView = 'feedback';
@@ -286,7 +292,9 @@ function handleAct(act, b) {
     if (!document.getElementById('fbPriv').checked) { fail('Per inviare il feedback devi acconsentire al trattamento dei dati.'); return; }
     const r = inviaFeedback(matricola, { prodotto: +p, servizio: +s, tema: chk('fbTema') || 'altro', commento: val('fbTesto').trim(), nome: val('fbNome').trim(), email: val('fbMail').trim() });
     if (!r.ok) { fail(r.msg); return; }
-    uCtx.fbOk = true; uView = 'home';
+    uCtx.fbOk = r.stato; uView = 'home';
+    if (r.stato === 'da_confermare') popupMsg({ titolo: 'Conferma la tua recensione', testo: `Ti abbiamo inviato una email a ${val('fbMail').trim()}. Apri il messaggio e premi «Conferma recensione»: solo dopo verrà pubblicata tra le recensioni del centro.`, nota: 'Demo: nessuna email viene inviata.',
+      azione: { label: 'Simula la conferma dalla email', fn: () => { confermaFeedback(matricola, r.id); uCtx.fbOk = 'confermata'; render(); } } });
   }
   else if (act === 'scrivi-man') { uCtx.sc = { oggetto: `Prenotazione manutenzione — matricola ${matricola}` }; uView = 'scrivi'; }
   else if (act === 'scrivi-invia') {
@@ -323,14 +331,15 @@ function handleAct(act, b) {
     if (gar && (tipo === 'Riparazione' || tipo === 'Sostituzione ricambi') && !ric.length) { fail('Per un intervento in garanzia aggiungi almeno un ricambio con i suoi codici SCMA.'); return; }
     const inc = ric.find(r => r.scma && !(r.scma.S && r.scma.C && r.scma.M && r.scma.A));
     if (inc) { fail(`Completa i quattro codici SCMA del ricambio "${inc.descrizione}".`); return; }
-    const assente = !!(document.getElementById('intAssente') && document.getElementById('intAssente').checked);
-    if (!assente && !sigData) { fail('Serve la firma del cliente. Se il cliente non è presente, spunta la casella e spiega il motivo nelle note.'); return; }
-    if (assente && !val('intNote').trim()) { fail('Cliente non presente: scrivi nelle note perché manca la firma.'); return; }
+    if (!sigData) { fail('Serve la firma del cliente.'); return; }
+    const tec = currentTecnico();
+    if (!tec.firma) { fail('Registra prima la tua firma nel profilo: verrà aggiunta a ogni relazione.'); return; }
     const str = ric.filter(r => r.straordinario);
-    aggiungiIntervento(matricola, { data: val('intData') || isoOff(0), tipo, tecnico: currentTecnico().nome, ricambi: ric, note: val('intNote').trim(), in_garanzia: gar, richiesta_straordinaria: str.length > 0, firma: assente ? null : sigData, firma_assente: assente });
+    aggiungiIntervento(matricola, { data: val('intData') || isoOff(0), tipo, tecnico: currentTecnico().nome, ricambi: ric, note: val('intNote').trim(), in_garanzia: gar, richiesta_straordinaria: str.length > 0, firma: sigData, firma_tecnico: tec.firma });
     str.forEach(r => logAudit(cc.centro_id, 'Richiesta ricambio straordinario', `${r.qta} × ${r.descrizione}`, matricola));
     if (uCtx.rel != null) { aggiornaSegnalazione(matricola, uCtx.rel, 'chiusa', 'Relazione di intervento'); uCtx.rel = null; flash = 'Intervento registrato e segnalazione chiusa.'; }
     else flash = 'Intervento registrato nello storico della caldaia.';
+    if (gar) popupInvio('Relazione di intervento inviata', cc.utente && cc.utente.email, "la relazione dell'intervento in garanzia");
     if (str.length) flash += ` Inviata richiesta straordinaria per ${str.length === 1 ? '1 ricambio non in lista' : str.length + ' ricambi non in lista'}.`;
     tView = 'home';
   }
@@ -363,6 +372,7 @@ function handleAct(act, b) {
     if (!bz) return;
     if (ex && ex.centro_id) { fail('Questa caldaia risulta già attivata: la bozza non può essere inviata.'); return; }
     completaPrimaAccensione(bz.matricola, bz.payload); saveBozze(l.filter(x => x.id !== bz.id));
+    popupInvio('Certificato di prima accensione inviato', bz.payload.emailCliente, 'il certificato di prima accensione');
     flash = `Bozza ${esc(bz.matricola)} inviata. Il certificato di prima accensione è stato inviato via mail al cliente e al centro assistenza (demo).`;
   }
   else if (act === 'elimina-bozza') { if (!confirm('Eliminare la bozza? La firma del cliente andrà persa.')) return; saveBozze(getBozze().filter(x => x.id !== b.dataset.id)); }
@@ -373,7 +383,7 @@ document.getElementById('content').addEventListener('click', e => { const b = e.
 // --- area tecnico -------------------------------------------------------
 function bozzeHtml(centroId) {
   const l = getBozze().filter(b => b.centro_id === centroId); if (!l.length) return '';
-  return `<div class="card"><h2>Bozze offline firmate</h2><p class="count-hint" style="margin-top:0">Firmate dal cliente: non sono modificabili. Inviale quando c'è rete.</p>` + l.map(b => `<div class="plan"><div class="data-row"><strong>${esc(b.matricola)}</strong><span class="chip warn">Da inviare · bloccata</span></div><div class="count-hint" style="margin:0 0 8px">${esc(b.payload.nomeCliente)} · avviamento ${formatData(b.payload.dataAvviamento)} · ${b.payload.foto.length} foto · installatore ${esc(b.payload.installatore.ragione)}${b.payload.garanziaBaxi ? ' · Garanzia Baxi' : ''}${b.payload.firma ? ' · firma <img class="sig-thumb" src="' + b.payload.firma + '" alt="firma">' : ''}</div><div style="display:flex;gap:10px"><button class="btn btn-primary" style="flex:1" data-act="invia-bozza" data-id="${b.id}">Invia</button><button class="btn btn-secondary" style="flex:1" data-act="elimina-bozza" data-id="${b.id}">Elimina</button></div></div>`).join('') + `</div>`;
+  return `<div class="card"><h2>Bozze offline firmate</h2><p class="count-hint" style="margin-top:0">Firmate dal cliente: non sono modificabili. Inviale quando c'è rete.</p>` + l.map(b => `<div class="plan"><div class="data-row"><strong>${esc(b.matricola)}</strong><span class="chip warn">Da inviare · bloccata</span></div><div class="count-hint" style="margin:0 0 8px">${esc(b.payload.nomeCliente)} · avviamento ${formatData(b.payload.dataAvviamento)} · ${b.payload.foto.length} foto · installatore ${esc(b.payload.installatore.ragione)}${b.payload.garanziaBaxi ? ' · Copertura ricambi estesa' : ''}${b.payload.firma ? ' · firma <img class="sig-thumb" src="' + b.payload.firma + '" alt="firma">' : ''}</div><div style="display:flex;gap:10px"><button class="btn btn-primary" style="flex:1" data-act="invia-bozza" data-id="${b.id}">Invia</button><button class="btn btn-secondary" style="flex:1" data-act="elimina-bozza" data-id="${b.id}">Elimina</button></div></div>`).join('') + `</div>`;
 }
 function primaAccensioneForm(centro, centroLoggato) {
   const r = richiestaPerMatricola(matricola), rqA = (r && r.centro_id === centroLoggato && r.stato === 'accettata') ? r : {}, c0 = getCaldaia(matricola) || {};
@@ -397,19 +407,20 @@ function primaAccensioneForm(centro, centroLoggato) {
     <h3>Foto</h3>
     <input type="file" id="fFoto" accept="image/*" multiple><div class="foto-grid" id="fotoPrev"></div><div class="count-hint">Fino a 6 foto (targhetta, installazione, scarichi…).</div>
     ${rqA.privacy ? '' : `<h3>Consenso del cliente</h3><div class="svc-grid"><label><input type="checkbox" id="cPrivT"><span>Il cliente ha letto l'<a href="#">informativa privacy</a> e acconsente al trattamento dei dati *</span></label><label><input type="checkbox" id="cMktT"><span>Comunicazioni commerciali (facoltativo)</span></label></div>`}
-    <h3>Garanzia Baxi</h3>
-    <div class="svc-grid"><label><input type="checkbox" id="cGB"><span>Attiva la Garanzia Baxi: ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale</span></label></div><div class="count-hint">Se non la attivi ora, il cliente potrà richiederla con il contratto di manutenzione entro la fine del secondo anno: la attiverà il centro con uno dei suoi coupon.</div>
+    <h3>Copertura ricambi estesa</h3>
+    <div class="svc-grid"><label><input type="checkbox" id="cGB"><span>Attiva la Copertura ricambi estesa: ricambi gratuiti fino a ${GARANZIA_BAXI.mesi / 12} anni dall'avviamento, con la manutenzione annuale</span></label></div><div class="count-hint">Se non la attivi ora, il cliente potrà richiederla con il contratto di manutenzione entro la fine del secondo anno: la attiverà il centro con uno dei suoi coupon.</div>
     <h3>Firma del cliente</h3>
     <canvas class="sig" id="sigPad" width="600" height="180"></canvas><button class="btn btn-secondary" id="sigClear" style="margin-top:8px">Cancella firma</button>
+    ${firmaTecnicoHtml()}
     <div class="hint" id="offNote" style="display:none">Sei offline: la prima accensione verrà salvata come bozza firmata sul dispositivo. Dopo la firma non sarà più modificabile e potrai inviarla quando torna la rete.</div>
     <button class="btn btn-primary btn-block" id="submitPrimaAccensione" style="margin-top:16px">Conferma prima accensione</button></div>`;
 }
 function garanziaTecnicoHtml(c) {
   const gb = c.garanzia_baxi;
-  if (gb) return `<div class="card"><h2>Garanzia Baxi</h2><div class="data-row"><span class="k">Copertura</span><span class="v">${formatData(gb.inizio)} → ${formatData(gb.fine)}</span></div><div class="data-row"><span class="k">Attivata</span><span class="v">${gb.canale === 'contratto' ? 'Con il contratto · coupon ' + esc(gb.coupon) : 'Alla prima accensione'}</span></div></div>`;
+  if (gb) return `<div class="card"><h2>Copertura ricambi estesa</h2><div class="data-row"><span class="k">Copertura</span><span class="v">${formatData(gb.inizio)} → ${formatData(gb.fine)}</span></div><div class="data-row"><span class="k">Attivata</span><span class="v">${gb.canale === 'contratto' ? 'Con il contratto · coupon ' + esc(gb.coupon) : 'Alla prima accensione'}</span></div></div>`;
   const id = idoneitaGaranziaBaxi(c);
-  if (id.ok && c.piano_attivo) return `<div class="card"><h2>Garanzia Baxi</h2>${c.richiesta_gb ? `<div class="alert info" style="margin:0 0 8px"><strong>Il cliente ha richiesto l'attivazione</strong> il ${formatData(c.richiesta_gb.data)}.</div>` : ''}<p class="count-hint" style="margin:0">Non attiva. Attivabile entro il ${formatData(id.entro)} scegliendo uno dei coupon del centro.</p>${couponSelectHtml(c.centro_id, 'gbCouponT')}${couponLiberi(c.centro_id).length ? '<button class="btn btn-primary btn-block" data-act="gb-attiva" style="margin-top:12px">Attiva Garanzia Baxi</button>' : ''}</div>`;
-  return `<div class="card"><h2>Garanzia Baxi</h2><p class="count-hint" style="margin:0">${id.ok ? `Non attiva. Si attiva con un contratto di manutenzione, scegliendo uno dei coupon del centro, entro il ${formatData(id.entro)}.` : esc(id.motivo)}</p></div>`;
+  if (id.ok && c.piano_attivo) return `<div class="card"><h2>Copertura ricambi estesa</h2>${c.richiesta_gb ? `<div class="alert info" style="margin:0 0 8px"><strong>Il cliente ha richiesto l'attivazione</strong> il ${formatData(c.richiesta_gb.data)}.</div>` : ''}<p class="count-hint" style="margin:0">Non attiva. Attivabile entro il ${formatData(id.entro)} scegliendo uno dei coupon del centro.</p>${couponSelectHtml(c.centro_id, 'gbCouponT')}${couponLiberi(c.centro_id).length ? '<button class="btn btn-primary btn-block" data-act="gb-attiva" style="margin-top:12px">Attiva Copertura ricambi estesa</button>' : ''}</div>`;
+  return `<div class="card"><h2>Copertura ricambi estesa</h2><p class="count-hint" style="margin:0">${id.ok ? `Non attiva. Si attiva con un contratto di manutenzione, scegliendo uno dei coupon del centro, entro il ${formatData(id.entro)}.` : esc(id.motivo)}</p></div>`;
 }
 function couponSelectHtml(cid, id) {
   const l = couponLiberi(cid);
@@ -421,7 +432,7 @@ function renderTecnico(caldaia) {
   let html = `<div class="card"><h1>Caldaia <span class="matricola">${esc(matricola)}</span></h1><p class="lede" style="margin:6px 0 0">Accesso come <strong>${tecnico.nome}</strong> — ${centro.nome}</p><div class="svc-grid" style="margin-top:10px"><label><input type="checkbox" id="simOffline" ${sessionStorage.getItem('caldaia_sim_offline') === '1' ? 'checked' : ''}><span>Simula assenza di rete (demo bozze offline)</span></label></div></div>`;
   if (flash) { html += `<div class="card flash" role="status"><span class="chip ok">Fatto</span><p style="margin:10px 0 0;line-height:1.5">${flash}</p></div>`; flash = ''; }
   html += segnalazioniAperteCard(caldaia, centroLoggato);
-  if (tecnico.ruolo === 'master') html += `<div class="card"><h2>Area master</h2><a class="btn btn-secondary btn-block" href="configuratore.html">Configuratore, richieste e team →</a></div>`;
+  if (vistaMaster(tecnico)) html += `<div class="card"><h2>Area master</h2><a class="btn btn-secondary btn-block" href="configuratore.html">Configuratore, richieste e team →</a></div>`;
   html += bozzeHtml(centroLoggato);
   if (caldaia.stato === 'rottamata') return html + rottamataHtml(caldaia);
   if (!caldaia.centro_id) return html + (getBozze().some(b => b.matricola === matricola) ? `<div class="card"><p class="lede" style="margin:0">Per questa matricola c'è già una prima accensione firmata in bozza: inviala dall'elenco qui sopra.</p></div>` : primaAccensioneForm(centro, centroLoggato));
@@ -438,10 +449,10 @@ function renderTecnico(caldaia) {
     ${pa0 && pa0.installatore ? `<div class="data-row"><span class="k">Installatore</span><span class="v">${esc(pa0.installatore.ragione)}</span></div>` : ''}${conf ? '<p style="margin:12px 0 0"><span class="chip ok">Dati cliente confermati</span></p>' : '<div class="alert warn"><strong>Dati cliente da confermare.</strong> Finché non vengono confermati le altre operazioni sono bloccate.<button class="btn btn-primary btn-block" data-act="conferma-cliente" style="margin-top:10px">Conferma dati cliente</button></div>'}</div>`;
   if (!conf) return html;
   html += scadenzeHtml(caldaia) + garanziaTecnicoHtml(caldaia);
-  html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi && i.ricambi.length ? '<br><small>Ricambi: ' + esc(ricambiTesto(i.ricambi)) + '</small>' : ''}${i.richiesta_straordinaria ? ' <span class="chip warn">Richiesta straordinaria</span>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}${i.scma ? '<br><small>SCMA: ' + esc([i.scma.S, i.scma.C, i.scma.M, i.scma.A].join(' · ')) + '</small>' : ''}${i.in_garanzia ? ' <span class="chip ok">In garanzia</span>' : ''}${i.firma ? ' <span class="chip ok">Firmato dal cliente</span>' : i.firma_assente ? ' <span class="chip warn">Senza firma: cliente assente</span>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
+  html += `<div class="card"><h2>Interventi</h2><div id="listaInterventi">${caldaia.interventi.length ? caldaia.interventi.map(i => `<div class="intervento"><span>${esc(i.tipo)} — ${esc(i.tecnico)}${i.ricambi && i.ricambi.length ? '<br><small>Ricambi: ' + esc(ricambiTesto(i.ricambi)) + '</small>' : ''}${i.richiesta_straordinaria ? ' <span class="chip warn">Richiesta straordinaria</span>' : ''}${i.note ? '<br><small>Note: ' + esc(i.note) + '</small>' : ''}${i.scma ? '<br><small>SCMA: ' + esc([i.scma.S, i.scma.C, i.scma.M, i.scma.A].join(' · ')) + '</small>' : ''}${i.in_garanzia ? ' <span class="chip ok">In garanzia</span>' : ''}${i.firma && i.firma_tecnico ? ' <span class="chip ok">Firmato da cliente e tecnico</span>' : i.firma ? ' <span class="chip ok">Firmato dal cliente</span>' : i.firma_assente ? ' <span class="chip warn">Senza firma: cliente assente</span>' : ''}</span><span class="data">${formatData(i.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessun intervento registrato.</div>`}</div><button class="btn btn-secondary btn-block" data-act="int-open" style="margin-top:14px">+ Registra intervento</button></div>`;
   const piani = centro.piani || [], rq = caldaia.richiesta_piano, pa = piani.find(p => p.id === caldaia.piano_attivo), pr = rq && piani.find(p => p.id === rq.piano_id);
   html += `<div class="card"><h2>Piano di manutenzione</h2>` + (pa ? `<span class="chip ok">${esc(pa.nome)} attivo</span><ul class="plain">${descrPiano(pa).map(x => `<li>${x}</li>`).join('')}</ul>`
-    : pr ? `<span class="chip warn">Richiesta "${esc(pr.nome)}" del ${formatData(rq.data)}</span>${prefsHtml(rq.prefs)}${idoneitaGaranziaBaxi(caldaia).ok ? `${rq.gb || rq.coupon ? '<div class="alert info">Il cliente ha chiesto anche la <strong>Garanzia Baxi</strong>: scegli il coupon da usare.</div>' : ''}<div class="svc-grid" style="margin-top:12px"><label><input type="checkbox" id="gbAdd"${rq.gb || rq.coupon ? ' checked' : ''}><span>Aggiungi la Garanzia Baxi al contratto</span></label></div><div id="gbBox" style="display:${rq.gb || rq.coupon ? 'block' : 'none'}">${couponSelectHtml(caldaia.centro_id, 'gbCoupon')}</div>` : ''}<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" style="flex:1" data-act="conferma-piano">Conferma attivazione</button><button class="btn btn-secondary" style="flex:1" data-act="rifiuta-piano">Rifiuta</button></div>`
+    : pr ? `<span class="chip warn">Richiesta "${esc(pr.nome)}" del ${formatData(rq.data)}</span>${prefsHtml(rq.prefs)}${idoneitaGaranziaBaxi(caldaia).ok ? `${rq.gb || rq.coupon ? '<div class="alert info">Il cliente ha chiesto anche la <strong>Copertura ricambi estesa</strong>: scegli il coupon da usare.</div>' : ''}<div class="svc-grid" style="margin-top:12px"><label><input type="checkbox" id="gbAdd"${rq.gb || rq.coupon ? ' checked' : ''}><span>Aggiungi la Copertura ricambi estesa al contratto</span></label></div><div id="gbBox" style="display:${rq.gb || rq.coupon ? 'block' : 'none'}">${couponSelectHtml(caldaia.centro_id, 'gbCoupon')}</div>` : ''}<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" style="flex:1" data-act="conferma-piano">Conferma attivazione</button><button class="btn btn-secondary" style="flex:1" data-act="rifiuta-piano">Rifiuta</button></div>`
     : `<p class="lede" style="margin:0">Nessun piano attivo né richieste in attesa.</p>`) + `</div>`;
   const seg = (caldaia.segnalazioni || []).slice().reverse();
   html += `<div class="card"><h2>Segnalazioni guasto</h2>` + (seg.length ? seg.map(g => `<div class="intervento"><span>${esc(g.codice)} — ${esc(g.stato)}${g.descrizione ? '<br><small>' + esc(g.descrizione) + '</small>' : ''}${g.contatto ? '<br><small>Tel. ' + esc(g.contatto) + '</small>' : ''}${g.nome ? '<br><small>' + esc(g.nome) + ' · ' + esc(g.email || '') + '</small>' : ''}${g.diverso ? '<br><small class="mail-warn">Richiedente diverso dal proprietario</small>' : ''}</span><span class="data">${formatData(g.data)}</span></div>`).join('') : `<div class="empty-state" style="padding:12px 0">Nessuna segnalazione.</div>`) + `</div>`;
@@ -453,7 +464,7 @@ function renderTecnico(caldaia) {
     <label for="rInst">Installatore (dalla tua lista)</label><select id="rInst"><option value="">— Nessuno / non so —</option>${installatoriDelCentro(centroLoggato).map(i => `<option value="${i.id}">${esc(i.referente)} — ${esc(i.ragione)}</option>`).join('')}</select>
     <div style="display:flex;gap:10px;margin-top:16px"><button class="btn btn-primary" style="flex:1" data-act="rottama-conferma">Conferma rottamazione</button><button class="btn btn-secondary" style="flex:1" data-act="rottama-annulla">Annulla</button></div></div>`;
   else if (tView === 'proprietario') html += `<div class="card wide"><h2>Cambio proprietario</h2><p class="lede">Solo il centro assistenza può registrare il cambio proprietario: raccogli i dati e i consensi del nuovo proprietario.</p>
-    <div class="alert warn"><strong>Cosa succede</strong><ul class="plain"><li>Cambia il riferimento del centro assistenza: da ora contatterai, e sarai contattato da, il nuovo proprietario.</li><li>I contatti del precedente proprietario non vengono più usati e restano solo nello storico interno del centro.</li><li>La pagina della caldaia (QR) non cambia: chiunque la apra vede le stesse informazioni tecniche, senza dati personali.</li><li>Lo storico tecnico (interventi, Garanzia Baxi) resta alla caldaia.</li><li>Le richieste aperte sono annullate; le segnalazioni passate restano senza dati di contatto.</li><li>Il piano di manutenzione resta solo se lo confermi qui sotto.</li><li>Il nuovo proprietario riceve una mail con i riferimenti del centro; il precedente viene avvisato (demo).</li></ul></div>
+    <div class="alert warn"><strong>Cosa succede</strong><ul class="plain"><li>Cambia il riferimento del centro assistenza: da ora contatterai, e sarai contattato da, il nuovo proprietario.</li><li>I contatti del precedente proprietario non vengono più usati e restano solo nello storico interno del centro.</li><li>La pagina della caldaia (QR) non cambia: chiunque la apra vede le stesse informazioni tecniche, senza dati personali.</li><li>Lo storico tecnico (interventi, Copertura ricambi estesa) resta alla caldaia.</li><li>Le richieste aperte sono annullate; le segnalazioni passate restano senza dati di contatto.</li><li>Il piano di manutenzione resta solo se lo confermi qui sotto.</li><li>Il nuovo proprietario riceve una mail con i riferimenti del centro; il precedente viene avvisato (demo).</li></ul></div>
     <h3>Nuovo proprietario</h3><label for="pNome">Nome e cognome *</label><input type="text" id="pNome"><div class="field-row"><div><label for="pTel">Telefono *</label><input type="text" id="pTel"></div><div><label for="pMail">Email</label><input type="text" id="pMail"></div></div>
     <label for="pInd">Indirizzo dell'impianto</label><input type="text" id="pInd" value="${esc(caldaia.utente && caldaia.utente.posizione)}"><label for="pData">Data del passaggio *</label><input type="date" id="pData" value="${isoOff(0)}">
     <div class="svc-grid" style="margin-top:14px"><label><input type="checkbox" id="pVer"><span>Ho verificato il passaggio di proprietà (atto, contratto o dichiarazione firmata) *</span></label><label><input type="checkbox" id="pPriv"><span>Il nuovo proprietario ha letto l'<a href="#">informativa privacy</a> e acconsente al trattamento dei dati *</span></label><label><input type="checkbox" id="pMkt"><span>Comunicazioni commerciali (facoltativo)</span></label><label><input type="checkbox" id="pTieni"><span>Mantieni attivo il piano di manutenzione</span></label></div>
@@ -511,21 +522,50 @@ function attachHandlers(caldaia) {
     if (!el('cConf').checked) { fail('Per procedere serve la dichiarazione di conformità.'); return; }
     if (el('cPrivT') && !el('cPrivT').checked) { fail('Il cliente non ha ancora dato il consenso al trattamento dei dati: va richiesto prima di procedere.'); return; }
     if (!sigData) { fail('Serve la firma del cliente.'); return; }
+    if (!currentTecnico().firma) { fail('Registra prima la tua firma nel profilo: verrà aggiunta al certificato.'); return; }
     const gbOn = el('cGB') && el('cGB').checked;
-    if (gbOn && !confirm("Confermi l'attivazione della Garanzia Baxi per questa caldaia? Il cliente riceverà la conferma insieme al certificato di prima accensione.")) return;
+    if (gbOn && !confirm("Confermi l'attivazione della Copertura ricambi estesa per questa caldaia? Il cliente riceverà la conferma insieme al certificato di prima accensione.")) return;
     const p = { nomeCliente: v('fNome'), posizione: v('fPosizione'), tipo: v('fTipo'), dataInstallazione: v('fInstall'), dataAvviamento: v('fAvvio'), centro_id: centroLoggato, codiceProdotto: v('fCodP'), emailCliente: v('fMail'),
-      installatore: { ragione: v('iRag'), referente: v('iRef'), email: v('iMail'), telefono: v('iTel'), piva: v('iPiva') }, foto: fotoTmp.slice(), firma: sigData, marketing: el('cMktT') ? el('cMktT').checked : !!rqA.marketing, garanziaBaxi: gbOn };
+      installatore: { ragione: v('iRag'), referente: v('iRef'), email: v('iMail'), telefono: v('iTel'), piva: v('iPiva') }, foto: fotoTmp.slice(), firma: sigData, firmaTecnico: currentTecnico().firma, tecnico: currentTecnico().nome, marketing: el('cMktT') ? el('cMktT').checked : !!rqA.marketing, garanziaBaxi: gbOn };
     if (isOffline()) {
       const l = getBozze(); l.push({ id: 'b' + Date.now(), matricola, centro_id: centroLoggato, creata: new Date().toISOString(), locked: true, payload: p });
       if (!saveBozze(l)) { fail('Spazio esaurito sul dispositivo: riduci il numero di foto.'); return; }
       flash = 'Bozza firmata salvata sul dispositivo. Non è più modificabile: inviala quando torni online.';
-    } else { completaPrimaAccensione(matricola, p); flash = gbOn ? 'Prima accensione registrata e Garanzia Baxi attivata. Il certificato è stato inviato via mail al cliente e al centro assistenza (demo).' : 'Prima accensione registrata. Il certificato è stato inviato via mail al cliente e al centro assistenza (demo).'; }
+    } else { completaPrimaAccensione(matricola, p); flash = gbOn ? 'Prima accensione registrata e Copertura ricambi estesa attivata. Il certificato è stato inviato via mail al cliente e al centro assistenza (demo).' : 'Prima accensione registrata. Il certificato è stato inviato via mail al cliente e al centro assistenza (demo).'; }
+    if (!isOffline()) popupInvio('Certificato di prima accensione inviato', p.emailCliente, 'il certificato di prima accensione');
     render();
   });
 }
+// Firma del tecnico: registrata una volta nel profilo e aggiunta a relazioni e certificati
+function firmaTecnicoHtml() {
+  const t = currentTecnico();
+  return `<h3>Firma del tecnico</h3>` + (t && t.firma
+    ? `<div class="sig-saved"><img src="${t.firma}" alt="Firma di ${esc(t.nome)}"><span>${esc(t.nome)}<br><small>Dal tuo profilo · <a href="profilo.html">cambia</a></small></span></div>`
+    : `<div class="alert warn">Non hai ancora registrato la tua firma. <a href="profilo.html">Registrala nel profilo</a>: verrà aggiunta automaticamente a relazioni e certificati.</div>`);
+}
+// Popup di conferma invio del PDF (demo: nessun PDF viene creato né inviato)
+function popupMsg(o) {
+  const t = window.tr || (x => x), old = document.getElementById('sendDlg'); if (old) old.remove();
+  const d = document.createElement('div'); d.id = 'sendDlg'; d.className = 'modal-bg';
+  d.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="sendDlgT"><div class="modal-ico" aria-hidden="true">✉</div><h2 id="sendDlgT"></h2><p></p><p class="count-hint"></p>${o.azione ? '<button class="btn btn-secondary btn-block" id="sendDlgAz" style="margin-bottom:10px"></button>' : ''}<button class="btn btn-primary btn-block" id="sendDlgOk">OK</button></div>`;
+  d.querySelector('h2').textContent = t(o.titolo); d.querySelector('p').textContent = t(o.testo); d.querySelector('.count-hint').textContent = t(o.nota || '');
+  document.body.appendChild(d);
+  const close = () => { d.remove(); document.removeEventListener('keydown', k); }, k = e => { if (e.key === 'Escape') close(); };
+  d.querySelector('#sendDlgOk').addEventListener('click', close); document.addEventListener('keydown', k);
+  if (o.azione) { const a = d.querySelector('#sendDlgAz'); a.textContent = t(o.azione.label); a.addEventListener('click', () => { close(); o.azione.fn(); }); }
+  d.querySelector('#sendDlgOk').focus();
+}
+function popupInvio(titolo, email, cosa) { popupMsg({ titolo, testo: `Il PDF con ${cosa}, i dati della caldaia e le firme di cliente e tecnico è stato inviato a ${email || "l'indirizzo del cliente"}.`, nota: 'Demo: il PDF non viene creato né inviato.' }); }
+function recensioniHtml(cid) {
+  const m = mediaFeedback(cid);
+  if (!m.n) return `<div class="rev"><span class="count-hint" style="margin:0">Nessuna recensione ancora</span></div>`;
+  const ultime = m.lista.filter(f => f.commento).slice(0, 2);
+  return `<div class="rev"><div class="rev-sum"><span class="fb-stars" aria-hidden="true">${stelleTesto(Math.round(m.servizio))}</span> <strong>${m.servizio.toFixed(1).replace('.', localStorage.getItem('caldaia_lang') === 'en' ? '.' : ',')}</strong> <span class="count-hint" style="margin:0">${m.n === 1 ? '1 recensione' : m.n + ' recensioni'}</span></div>` +
+    ultime.map(f => `<blockquote class="rev-q">“<span>${esc(f.commento)}</span>”<br><small>${esc(nomeBreve(f.nome))} · ${formatData(f.data)}</small></blockquote>`).join('') + `</div>`;
+}
 function mostraRisultatiCentri(centri) {
   const el = document.getElementById('risultatiCentri');
-  el.innerHTML = centri.slice(0, 3).map(c => `<div class="card" style="background:var(--panel-raised); margin-bottom:10px"><div class="data-row"><span class="k">${c.nome}</span><span class="v">${c.comune}</span></div><button class="btn btn-primary btn-block" style="margin-top:10px" data-centro="${c.id}">Scegli questo centro</button></div>`).join('');
+  el.innerHTML = centri.slice(0, 3).map(c => `<div class="card" style="background:var(--panel-raised); margin-bottom:10px"><div class="data-row"><span class="k">${c.nome}</span><span class="v">${c.comune}</span></div>${recensioniHtml(c.id)}<button class="btn btn-primary btn-block" style="margin-top:10px" data-centro="${c.id}">Scegli questo centro</button></div>`).join('');
   el.querySelectorAll('button[data-centro]').forEach(btn => btn.addEventListener('click', () => { uCtx.centro = btn.dataset.centro; uView = 'avvio-form'; render(); }));
 }
 render();

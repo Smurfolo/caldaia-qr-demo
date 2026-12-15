@@ -118,7 +118,7 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
 - **Altri marchi rimossi:** niente più pagina "altro marchio", selettore marchio nelle etichette, tema alternativo e matricola demo dedicata.
 - **Privacy** (consenso obbligatorio) nei form "Scrivi" e "Segnala un guasto" del cliente.
 - **Segnalazione guasto aperta in cima** alla scheda del tecnico. Caldaia in garanzia: si chiude con la *relazione di intervento* (ricambi + codici SCMA). Non coperta: *chiusura semplice*. Il master chiude dalla lista indicando un **motivo** (registrato nello storico, mai mostrato al cliente).
-- **Coupon Garanzia Baxi**: i coupon sono assegnati da Baxi ai singoli centri (`db.coupon`, seed in fondo ad `app.js`). Il cliente *richiede* la Garanzia Baxi (insieme al piano o, con piano già attivo, dalla sua scheda) senza digitare codici; il tecnico la attiva scegliendo un coupon libero del centro da un elenco, e il coupon usato sparisce dall'elenco. Il master, nel configuratore, vede i coupon associati (matricola, data, tecnico), il contatore dei liberi, le attivazioni richieste dai clienti e può *richiedere altri coupon a Baxi* (in demo un bottone simula l'assegnazione).
+- **Coupon per la Copertura ricambi estesa**: i coupon sono assegnati da Baxi ai singoli centri (`db.coupon`, seed in fondo ad `app.js`). Il cliente *richiede* la Copertura ricambi estesa (insieme al piano o, con piano già attivo, dalla sua scheda) senza digitare codici; il tecnico la attiva scegliendo un coupon libero del centro da un elenco, e il coupon usato sparisce dall'elenco. Il master, nel configuratore, vede i coupon associati (matricola, data, tecnico), il contatore dei liberi, le attivazioni richieste dai clienti e può *richiedere altri coupon a Baxi* (in demo un bottone simula l'assegnazione).
 - **Ricambi nella relazione di intervento**: si scelgono uno alla volta dal catalogo `RICAMBI_DEMO` in `app.js` (dimostrativo, da sostituire con il listino ufficiale), con quantità; in garanzia **ogni ricambio ha i suoi codici SCMA** (C precompilato dal catalogo, A = Sostituito). L'opzione *Ricambio non in lista* aggiunge una descrizione libera come **richiesta straordinaria** (segnata nello storico e nel registro attività).
 - **Codici SCMA** = Symptom, Componenti, Mode, Action: gli elenchi in `app.js` (`SCMA`) sono **dimostrativi**, da sostituire con quelli ufficiali.
 - **Manutenzioni:** contano solo gli interventi di tipo "Manutenzione ordinaria". Se la manutenzione obbligatoria del primo anno non viene registrata **decade anche la garanzia convenzionale** (semaforo rosso; avviso in scadenza). Demo: `CH-2025-0777`.
@@ -128,15 +128,15 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
 - **Installatori:** Luna Team e liberi vedono prima i loro CAT collegati e possono cercarne altri per CAP; quelli collegati a un appalto o a un Centro Servizi inviano richieste solo ai centri collegati. Demo: Paolo Bianchi (Luna Team), Carlo Neri (libero), Sara Verdi (Centro Servizi).
 - Chiave localStorage `v10`: i dati demo precedenti vengono azzerati.
 
-### v12 — Garanzia Baxi al posto delle estensioni
+### v12 — Copertura ricambi estesa al posto delle estensioni
 
 - **Estensioni rimosse** (estensione Baxi, estensione del centro, Baxi Più 10, approvazioni del master): non si possono più offrire. Le note v4–v11 qui sopra che parlano di estensioni sono superate.
-- **Garanzia Baxi** (`GARANZIA_BAXI` in `app.js`: in demo copre fino a 5 anni dall'avviamento e resta valida solo con la manutenzione annuale). Si attiva in due modi:
+- **Copertura ricambi estesa** (`GARANZIA_BAXI` in `app.js`: in demo copre fino a 5 anni dall'avviamento e resta valida solo con la manutenzione annuale). Si attiva in due modi:
   1. **alla prima accensione:** spunta nel form del tecnico + conferma (vale anche per le bozze offline);
   2. **con il contratto di manutenzione entro la fine del secondo anno** dall'avviamento, con un **codice coupon**. Il cliente può inserirlo quando richiede il piano (il codice viene verificato subito), il tecnico o il master lo può inserire o correggere quando conferma il piano. Il coupon viene consumato alla conferma e non si può riusare.
 - Non attivabile se la manutenzione obbligatoria del primo anno non è stata fatta o se il termine dei due anni è passato.
 - Coupon demo: `BAXI-GB-0001` … `BAXI-GB-0005` (in `SEED.coupon`). Demo: `CH-2022-0555` (attivabile, dopo la conferma dei dati cliente), `CH-2024-0091` (attiva dalla prima accensione), `CH-2021-0123` (terminata), `CH-2025-0777` (non attivabile).
-- Area master: la card "Estensioni da approvare" è sostituita da **Piani di manutenzione da confermare**; le scadenze mostrano la Garanzia Baxi.
+- Area master: la card "Estensioni da approvare" è sostituita da **Piani di manutenzione da confermare**; le scadenze mostrano la Copertura ricambi estesa.
 - **UX:** errori dei form mostrati accanto al pulsante invece che in un popup; richiesta del piano con un passaggio di conferma (prima partiva con un solo tocco); dopo un'azione la pagina porta al messaggio "Fatto" o al form aperto; focus da tastiera visibile; rispetto di "riduci movimento".
 - **Bug corretti:** `sw.js` era vuoto (la demo non si apriva senza rete); la caldaia demo `CH-2023-0044` aveva un modello Vaillant precompilato; nello storico il cambio proprietario parlava di "contratti del centro".
 - **Menu allarmi su tutte le caldaie demo:** i modelli preimpostati sono Luna Classic (`CH-2024-0091`, `CH-2021-0123`) o Luna Century (`CH-2022-0555`, `CH-2025-0777`, e `CH-2023-0044` ancora da avviare). Il modello decide i menu (`modelloAllarmi` in `alarmi.js`): una caldaia avviata con un modello senza tabelle usa ancora i vecchi alberi generici. Tolto dalla demo rapida `CH-2023-0310` (doppione).
@@ -148,21 +148,46 @@ Per la demo il login è finto: un toggle "Utente finale / Tecnico" + una select 
 - **Home di tecnico e master:** tolto l'elenco delle caldaie del centro. Al suo posto il pulsante **Guide e formazione**.
 - **`guide.html`** (solo tecnici e master; installatori e clienti vengono mandati al login): link a **Baxi L@B 7/24** (https://bdrthermea.elmg.net/direct, nuova scheda) e **manuali service** per Luna Classic e Luna Century con ricerca per modello o codice prodotto. I manuali sono segnaposto con icona, senza file.
 - **Area master:** nuova card **Le caldaie del centro** con il pulsante **Scarica in Excel (.xlsx)**. Il pulsante mostra solo un avviso: l'export va fatto con Dynamics.
-- Traduzioni inglesi mancanti: catalogo ricambi e testo della richiesta Garanzia Baxi lato cliente.
-- Corretto: nella richiesta del piano lato cliente la spunta della Garanzia Baxi generava un errore JavaScript (cercava il campo coupon non più presente).
+- Traduzioni inglesi mancanti: catalogo ricambi e testo della richiesta Copertura ricambi estesa lato cliente.
+- Corretto: nella richiesta del piano lato cliente la spunta della Copertura ricambi estesa generava un errore JavaScript (cercava il campo coupon non più presente).
 
 ### v15 — Firma sulla relazione di intervento, feedback dei clienti
 
 - **Relazione di intervento:** firma del cliente obbligatoria. Se il cliente non è presente il tecnico spunta "Cliente non presente" e deve spiegarlo nelle note. Nello storico ogni intervento mostra "Firmato dal cliente" o "Senza firma: cliente assente".
 - **Feedback del cliente:** pulsante "Lascia un feedback" nella card del centro assistenza, sempre disponibile. Voto da 1 a 5 stelle sul prodotto e sul servizio, argomento (operato dei tecnici, stato della caldaia, altro), commento facoltativo, nome, email e consenso privacy. Limite demo contro gli abusi: un feedback al giorno per caldaia e indirizzo email.
 - **Area master:** card "Feedback dei clienti" con le medie di prodotto e servizio e gli ultimi feedback; avviso se chi scrive non è il proprietario registrato.
-- **Coupon Garanzia Baxi (verificato):** il tecnico può applicare un coupon in autonomia, sia confermando un piano (anche senza richiesta del cliente) sia dopo, su una caldaia con piano attivo. Senza piano di manutenzione la garanzia non si attiva.
+- **Coupon per la Copertura ricambi estesa (verificato):** il tecnico può applicare un coupon in autonomia, sia confermando un piano (anche senza richiesta del cliente) sia dopo, su una caldaia con piano attivo. Senza piano di manutenzione la garanzia non si attiva.
 - Chiave localStorage `v15`: i dati demo precedenti vengono azzerati.
+
+### v16 — Firma del tecnico, PDF al cliente, recensioni dei centri
+
+- **Relazione di intervento:** la firma del cliente è sempre obbligatoria (tolta l'opzione "cliente non presente").
+- **Profilo del tecnico (`profilo.html`):** il tecnico o il master registra la propria firma una volta. Viene aggiunta in automatico, accanto a quella del cliente, a ogni relazione di intervento e certificato di prima accensione (anche alle bozze offline). Senza firma registrata non si possono salvare interventi e prime accensioni; la home ricorda di registrarla. Link "Profilo" nell'intestazione.
+- **PDF al cliente:** dopo un intervento in garanzia e dopo la prima accensione (anche inviando una bozza offline) compare il popup di conferma dell'invio del PDF con dati e firme. Demo: il PDF non viene creato né inviato.
+- **Ricerca del centro (richiesta di primo avviamento):** ogni centro mostra la media del servizio in stelle, il numero di recensioni e gli ultimi commenti (nome abbreviato).
+- **Area master:** pulsante "Segnala a Baxi" su ogni recensione, con il motivo. La recensione segnalata esce dalla media (anche quella pubblica) finché Baxi non la verifica. La verifica di Baxi non è nella demo.
+- Chiave localStorage `v16`: i dati demo precedenti vengono azzerati.
+
+### v17 — Recensioni confermate via email, team con contatti e ruoli
+
+- **Recensioni:** si pubblicano solo se l'email inserita è quella registrata per la caldaia, e solo dopo che il cliente le conferma dal pulsante nella email. Le altre arrivano al centro ma non entrano nella ricerca del centro né nelle medie. Demo: un popup spiega la conferma via email e ha un pulsante per simularla; nei dati demo l'email registrata di tutti i proprietari è baxi.service@baxi.it.
+- **Area master:** ogni recensione mostra lo stato (pubblicata, in attesa di conferma, non pubblicata perché l'email è diversa, segnalata a Baxi). "Segnala a Baxi" solo sulle pubblicate.
+- **Team:** email e telefono per ogni membro (obbligatori, modificabili). Ruoli aggiungibili: tecnico e impiegato amministrativo. Un solo master per centro, perché riceve tutte le email. L'impiegato amministrativo ha la vista master ma non gestisce il team. Demo: Giulia Ferro (amministrativa, centro Rossi).
+- **Inglese:** "service center" al posto di "centre".
+- Chiave localStorage `v17`: i dati demo precedenti vengono azzerati.
+
+### v18 — Copertura ricambi estesa, commissioning, intervento senza allarme
+
+- **"Garanzia Baxi" diventa "Copertura ricambi estesa"** in tutta l'app (in inglese "extended spare parts coverage"). Le note delle versioni precedenti sono state aggiornate con il nuovo nome; nel codice restano i nomi tecnici `garanzia_baxi` e `GARANZIA_BAXI`.
+- **Coupon:** "disponibili" invece di "liberi" (in inglese "available" invece di "free"), perché non sembrino gratuiti.
+- **Inglese:** "commissioning" al posto di "first start-up".
+- **Segnala un guasto (menu allarmi Luna Classic e Century):** nuovo riquadro "La caldaia non mostra allarmi?" con "Richiedi un intervento senza codice". Porta allo stesso modulo della segnalazione, con la descrizione del problema obbligatoria. La segnalazione arriva al centro come "Senza codice" e non entra nella statistica dei codici.
+- Chiave localStorage `v18`: i dati demo precedenti vengono azzerati.
 
 ## Per passare alla versione reale
 
 1. **Dati e accessi:** sostituire le funzioni in `app.js` con chiamate a Microsoft Dynamics; login aziendale al posto della scelta persona; tutti i controlli di ruolo e tipo di centro vanno applicati **lato server**.
-2. **Regole di business da confermare:** durata della Garanzia Baxi e termine di attivazione, gestione reale dei coupon (emissione, scadenza, verifica lato server), regola del primo anno, elenchi SCMA ufficiali, soglie e dati reali di Luna Team, testi legali (privacy, consensi).
+2. **Regole di business da confermare:** durata della Copertura ricambi estesa e termine di attivazione, gestione reale dei coupon (emissione, scadenza, verifica lato server), regola del primo anno, elenchi SCMA ufficiali, soglie e dati reali di Luna Team, testi legali (privacy, consensi).
 3. **Contenuti:** video reali per i codici allarme (oggi segnaposto), contatti reali al posto dei dati demo.
 4. **Traduzioni:** i testi italiani nuovi vanno aggiunti al dizionario di `i18n.js`.
 5. **Email:** l'invio (conferme, certificato, richieste) oggi è simulato a video.
