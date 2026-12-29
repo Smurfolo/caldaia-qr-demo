@@ -5,37 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Area tecnici</title>
 <link rel="stylesheet" href="style.css">
-<script src="i18n.js"></script>
-<script src="theme.js"></script>
+<script src="js/i18n-en.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/theme.js"></script>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <div class="brand"><strong>Caldaia</strong> · area tecnici</div>
-    <div class="hdr-actions"><a class="brand" href="index.html" style="text-decoration:none">← scanner</a><span id="authBox" class="brand"></span></div>
+    <div class="hdr-actions"><a class="brand" href="index.html">← scanner</a><span id="authBox" class="brand"></span></div>
   </header>
   <div class="desk" id="out"></div>
 </div>
-<script src="app.js"></script>
-<script>
-const me = currentStaff();
-if (!me) { location.replace('login.html?next=staff.html'); throw new Error('redirect'); }
-renderAuthBox(document.getElementById('authBox'));
-const esc = escHtml, centro = getCentro(me.centro_id), db = getDb();
-const nBozze = getBozze().filter(b => b.centro_id === me.centro_id).length;
-document.getElementById('out').innerHTML =
-  `<div class="card"><h1>${esc(me.nome)}</h1><span class="chip ok">${RUOLI[me.ruolo] || me.ruolo}</span> <span class="chip" style="background:var(--panel-raised)">${esc(centro.tipo || 'CAT')}</span><p class="lede" style="margin:10px 0 0">${esc(centro.nome)} — ${esc(centro.comune)}</p></div>` +
-  (me.firma || me.ruolo === 'amministrativo' ? '' : `<div class="card"><h2>Registra la tua firma</h2><p style="margin:0 0 12px;line-height:1.5">Serve per salvare interventi e prime accensioni: viene aggiunta accanto alla firma del cliente.</p><a class="btn btn-primary btn-block" href="profilo.html">Vai al profilo</a></div>`) +
-  `<div class="card"><h2>Apri una caldaia</h2><label for="m">Matricola</label><input type="text" id="m" placeholder="es. CH-2024-0091"><label for="cp">Codice prodotto</label><input type="text" id="cp" placeholder="es. PRD-71001"><button class="btn btn-primary btn-block" id="open" style="margin-top:12px">Apri scheda</button><div class="count-hint" id="openErr" style="color:var(--warn)"></div><a class="btn btn-secondary btn-block" style="margin-top:10px" href="index.html">Oppure scansiona il QR</a></div>` +
-  `<div class="card"><h2>Strumenti</h2><a class="btn btn-secondary btn-block" href="etichette.html">Genera etichette QR</a>${vistaMaster(me) ? '<a class="btn btn-secondary btn-block" style="margin-top:10px" href="configuratore.html">Richieste, piani e team</a>' : ''}${nBozze ? `<p style="margin:12px 0 0"><span class="chip warn">${nBozze} bozze firmate da inviare</span></p><p class="count-hint">Le trovi aprendo la scheda di una qualsiasi caldaia con rete disponibile.</p>` : ''}</div>` +
-  `<div class="card"><h2>Guide e formazione</h2><p style="margin:0 0 12px;line-height:1.5">Manuali service per modello e i videocorsi di Baxi L@B 7/24 su installazione e riparazione.</p><a class="btn btn-primary btn-block" href="guide.html">Apri guide e formazione</a></div>`;
-document.getElementById('open').addEventListener('click', () => {
-  const m = document.getElementById('m').value.trim().toUpperCase(), cp = document.getElementById('cp').value.trim().toUpperCase(), err = document.getElementById('openErr');
-  if (!m || !cp) { err.textContent = 'Inserisci matricola e codice prodotto.'; return; }
-  const c = getCaldaia(m);
-  if (c && c.codice_prodotto && c.codice_prodotto.toUpperCase() !== cp) { err.textContent = 'Il codice prodotto non corrisponde alla matricola.'; return; }
-  location.href = 'caldaia.html' + '?id=' + encodeURIComponent(m) + '&cp=' + encodeURIComponent(cp);
-});
-</script>
+
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/regole.js"></script>
+<script src="js/dati.js"></script>
+<script src="js/sessione.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pagine/staff.js"></script>
 </body>
 </html>

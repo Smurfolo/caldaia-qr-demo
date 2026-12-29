@@ -2,25 +2,9 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scheda caldaia</title>
-<link rel="stylesheet" href="style.css">
-<script src="i18n.js"></script>
-<script src="theme.js"></script>
+<!-- Le etichette stampate con le prime versioni puntano qui: si passa alla scheda unica, con la stessa matricola. -->
+<script>location.replace('caldaia.html' + location.search);</script>
 </head>
-<body>
-<div class="wrap">
-  <header class="top">
-    <div class="brand"><strong>Caldaia</strong> · assistenza</div>
-    <div class="hdr-actions"><a class="brand" href="index.html" style="text-decoration:none">← scanner</a><span id="authBox" class="brand"></span></div>
-  </header>
-
-  <div id="content"></div>
-</div>
-
-<script>window.BRAND="altro";</script>
-<script src="app.js"></script>
-<script src="alarmi.js"></script>
-<script src="caldaia.js"></script>
-</body>
+<body><a href="caldaia.html">Apri la scheda della caldaia</a></body>
 </html>

@@ -5,24 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Genera etichette QR</title>
 <link rel="stylesheet" href="style.css">
-<script src="i18n.js"></script>
-<script src="theme.js"></script>
+<script src="js/i18n-en.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/theme.js"></script>
 </head>
 <body>
 <div class="wrap narrow">
   <header class="top">
     <div class="brand"><strong>Caldaia</strong> · assistenza</div>
-    <div class="hdr-actions"><a class="brand" href="staff.html" style="text-decoration:none">← area tecnici</a><span id="authBox" class="brand"></span></div>
+    <div class="hdr-actions"><a class="brand" href="staff.html">← area tecnici</a><span id="authBox" class="brand"></span></div>
   </header>
-
   <div class="card">
     <h1>Etichette QR per caldaie</h1>
     <p class="lede">Per caldaie vecchie senza QR di fabbrica: incolla le matricole (una per riga), genera un PDF con 9 codici per foglio, stampalo su etichette adesive e applicale.</p>
 
     <label for="matricoleInput">Matricole</label>
     <textarea id="matricoleInput" placeholder="CH-2019-0012&#10;CH-2019-0013&#10;CH-2020-0301&#10;…"></textarea>
-    <div class="count-hint" id="countHint">0 matricole — 0 fogli</div>
-    <div class="svc-grid" style="margin-top:10px"><label><input type="checkbox" id="escludiEsist" checked><span>Escludi le matricole già presenti nel sistema</span></label></div>
+    <div class="count-hint" id="countHint"></div>
+    <div class="svc-grid mt-10"><label><input type="checkbox" id="escludiEsist" checked><span>Escludi le matricole già presenti nel sistema</span></label></div>
     <label for="csvFile">Oppure importa da file CSV / TXT (prima colonna)</label><input type="file" id="csvFile" accept=".csv,.txt,text/csv,text/plain">
     <div id="qc"></div>
 
@@ -30,12 +30,12 @@
     <input type="text" id="baseUrlInput">
     <div class="count-hint">Il QR conterrà questo indirizzo + <code>?id=matricola</code>. Cambialo se pubblichi su un dominio diverso da questo.</div>
 
-    <button class="btn btn-primary btn-block" id="generaBtn" style="margin-top:16px">Genera PDF</button>
-    <a class="btn btn-primary btn-block" id="downloadLink" style="display:none; margin-top:10px" download="caldaie-etichette.pdf" target="_blank">Scarica il PDF</a>
-    <div class="count-hint" id="genError" style="display:none; color:var(--warn)"></div>
+    <button class="btn btn-primary btn-block mt-16" id="generaBtn">Genera PDF</button>
+    <a class="btn btn-primary btn-block mt-10" id="downloadLink" download="caldaie-etichette.pdf" target="_blank" hidden>Scarica il PDF</a>
+    <div class="count-hint" id="genError" role="status" hidden></div>
   </div>
 
-  <div class="card" id="previewCard" style="display:none">
+  <div class="card" id="previewCard" hidden>
     <h2>Anteprima (primi 9)</h2>
     <div class="label-preview-grid" id="previewGrid"></div>
   </div>
@@ -46,147 +46,15 @@
   </footer>
 </div>
 
-<script src="app.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
-<script>
-  if (!currentStaff()) { location.replace('login.html?next=etichette.html'); throw new Error('redirect'); }
-  renderAuthBox(document.getElementById('authBox'));
-  const baseUrlInput = document.getElementById('baseUrlInput');
-  // auto-rileva l'indirizzo di questa stessa installazione
-  baseUrlInput.value = window.location.href.replace(/etichette\.html.*$/, 'caldaia.html');
-
-  const textarea = document.getElementById('matricoleInput');
-  const countHint = document.getElementById('countHint');
-
-  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  const REGEX = /^[A-Z0-9][A-Z0-9_\-\/.]{5,29}$/;
-  function analizza() {
-    const righe = textarea.value.split(/[\n;,]+/).map(s => s.trim()).filter(Boolean), db = getDb();
-    const escl = document.getElementById('escludiEsist').checked, brand = 'baxi';
-    const visti = new Set(), valide = [], dup = [], inv = [], esist = [];
-    righe.forEach(r => {
-      const m = r.toUpperCase();
-      if (!REGEX.test(m)) { inv.push(r); return; }
-      if (visti.has(m)) { dup.push(m); return; } visti.add(m);
-      const e = db.caldaie[m];
-      if (e) { esist.push({ m, nota: e.stato === 'rottamata' ? 'rottamata' : e.centro_id ? 'già collegata a un centro' : 'già censita', marchio: (e.marchio || 'baxi') !== brand }); if (escl) return; }
-      valide.push(m);
-    });
-    return { valide, dup, inv, esist };
-  }
-  function parseMatricole() { return analizza().valide; }
-  function updateHint() {
-    const a = analizza(), fogli = Math.ceil(a.valide.length / 9) || 0, li = arr => arr.slice(0, 8).join(', ') + (arr.length > 8 ? '…' : '');
-    countHint.textContent = `${a.valide.length} etichette da generare — ${fogli} fogli`;
-    document.getElementById('qc').innerHTML =
-      (a.dup.length ? `<div class="alert warn"><strong>${a.dup.length} duplicati</strong> ignorati: ${esc(li(a.dup))}</div>` : '') +
-      (a.inv.length ? `<div class="alert bad"><strong>${a.inv.length} con formato non valido</strong> (da 6 a 30 caratteri: lettere, numeri, - _ / .): ${esc(li(a.inv))}</div>` : '') +
-      (a.esist.length ? `<div class="alert warn"><strong>${a.esist.length} già presenti nel sistema</strong>: ${esc(li(a.esist.map(x => x.m + ' (' + x.nota + (x.marchio ? ', marchio diverso' : '') + ')')))}</div>` : '');
-  }
-  textarea.addEventListener('input', updateHint);
-  document.getElementById('escludiEsist').addEventListener('change', updateHint);
-    document.getElementById('csvFile').addEventListener('change', async e => {
-    const f = e.target.files[0]; if (!f) return;
-    let righe = (await f.text()).split(/\r?\n/).map(r => r.split(/[;,\t]/)[0].trim()).filter(Boolean);
-    if (righe.length && ['matricola', 'matricole', 'serial', 'seriale'].includes(righe[0].toLowerCase())) righe = righe.slice(1);
-    textarea.value = (textarea.value.trim() ? textarea.value.trim() + '\n' : '') + righe.join('\n'); e.target.value = ''; updateHint();
-  });
-  updateHint();
-
-  async function qrDataUrl(text) {
-    return QRCode.toDataURL(text, {
-      errorCorrectionLevel: 'H',
-      margin: 1,
-      width: 300
-    });
-  }
-
-  document.getElementById('generaBtn').addEventListener('click', async () => {
-    const list = parseMatricole();
-    if (!list.length) { alert('Inserisci almeno una matricola.'); return; }
-
-    const btn = document.getElementById('generaBtn');
-    const downloadLink = document.getElementById('downloadLink');
-    const errorEl = document.getElementById('genError');
-    downloadLink.style.display = 'none';
-    errorEl.style.display = 'none'; errorEl.style.color = 'var(--warn)';
-    btn.textContent = 'Genero…';
-    btn.disabled = true;
-
-    try {
-      if (typeof QRCode === 'undefined') throw new Error('vendor/qrcode.js non trovato — assicurati che la cartella "vendor" sia stata caricata insieme alle pagine HTML.');
-      if (!window.jspdf) throw new Error('vendor/jspdf.umd.min.js non trovato — assicurati che la cartella "vendor" sia stata caricata insieme alle pagine HTML.');
-
-      const brand = 'baxi';
-      const baseUrl = baseUrlInput.value.trim().replace(/\?.*$/, '').replace(/[^\/]*$/, BRANDS[brand].page);
-      const items = await Promise.all(list.map(async m => ({
-        matricola: m,
-        dataUrl: await qrDataUrl(`${baseUrl}?id=${encodeURIComponent(m)}`)
-      })));
-
-      // --- anteprima ---
-      const previewGrid = document.getElementById('previewGrid');
-      previewGrid.innerHTML = items.slice(0, 9).map(it => `
-        <div class="cell">
-          <img src="${it.dataUrl}" alt="QR ${it.matricola}">
-          <span class="lbl">${it.matricola}</span>
-        </div>
-      `).join('');
-      document.getElementById('previewCard').style.display = 'block';
-
-      // --- PDF: A4, griglia 3x3, tanti fogli quanti servono ---
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-      const pageW = 210, pageH = 297;
-      const margin = 12;
-      const cols = 3, rows = 3;
-      const perPage = cols * rows;
-      const gap = 4;
-      const cellW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
-      const cellH = (pageH - margin * 2 - gap * (rows - 1)) / rows;
-      const qrSize = Math.min(cellW, cellH) - 10;
-
-      items.forEach((it, i) => {
-        const posInPage = i % perPage;
-        if (i > 0 && posInPage === 0) doc.addPage();
-        const col = posInPage % cols;
-        const row = Math.floor(posInPage / cols);
-        const x = margin + col * (cellW + gap);
-        const y = margin + row * (cellH + gap);
-
-        doc.setDrawColor(180);
-        doc.setLineDash([1, 1], 0);
-        doc.rect(x, y, cellW, cellH);
-
-        const qrX = x + (cellW - qrSize) / 2;
-        doc.addImage(it.dataUrl, 'PNG', qrX, y + 4, qrSize, qrSize);
-        doc.setFont('courier', 'normal');
-        doc.setFontSize(9);
-        doc.text(it.matricola, x + cellW / 2, y + qrSize + 10, { align: 'center' });
-        if (brand !== 'baxi') { doc.setFontSize(7); doc.text(tr(BRANDS[brand].nome), x + cellW / 2, y + qrSize + 14, { align: 'center' }); }
-      });
-
-      // Non chiamiamo doc.save() direttamente: dopo un'attesa asincrona molti
-      // browser bloccano il download automatico. Mostriamo invece un link che
-      // l'utente clicca — quello scarica sempre, senza eccezioni.
-      const blob = doc.output('blob');
-      const url = URL.createObjectURL(blob);
-      const nPagine = Math.ceil(items.length / perPage);
-      downloadLink.href = url;
-      downloadLink.textContent = `Scarica il PDF (${items.length} etichette, ${nPagine} fogli)`;
-      downloadLink.style.display = 'block';
-      const nuove = registraMatricole(list, brand);
-      errorEl.style.color = 'var(--text-dim)'; errorEl.textContent = `${nuove} matricole nuove censite nel sistema (demo: solo in questo browser).`; errorEl.style.display = 'block';
-    } catch (err) {
-      console.error(err);
-      errorEl.textContent = 'Generazione PDF non riuscita: ' + err.message;
-      errorEl.style.display = 'block';
-    } finally {
-      btn.textContent = 'Genera PDF';
-      btn.disabled = false;
-    }
-  });
-</script>
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/regole.js"></script>
+<script src="js/dati.js"></script>
+<script src="js/sessione.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pagine/etichette.js"></script>
 </body>
 </html>

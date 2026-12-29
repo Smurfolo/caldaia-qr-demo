@@ -5,77 +5,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scansiona la caldaia</title>
 <link rel="stylesheet" href="style.css">
-<script src="i18n.js"></script>
-<script src="theme.js"></script>
+<script src="js/i18n-en.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/theme.js"></script>
 </head>
 <body>
 <div class="wrap grid2">
   <header class="top">
     <div class="brand"><strong>Caldaia</strong> · assistenza</div>
-    <span id="authBox" class="brand"></span>
+    <div class="hdr-actions"><span id="authBox" class="brand"></span></div>
   </header>
-
   <div class="card">
     <h1>Inquadra il QR sulla caldaia</h1>
     <p class="lede">Ogni caldaia ha un codice univoco applicato in fabbrica o all'installazione. Scansionalo per vedere i dati o contattare l'assistenza.</p>
-
     <div class="viewfinder">
       <div id="reader"></div>
-      <div class="corner tl"></div>
-      <div class="corner tr"></div>
-      <div class="corner bl"></div>
-      <div class="corner br"></div>
-      <button class="scan-start" id="scanStartBtn">
-        <span class="scan-start-icon">▣</span>
-        Attiva fotocamera
-      </button>
-      <div class="status" id="scanStatus" style="display:none"></div>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <button class="scan-start" id="scanStartBtn"><span class="scan-start-icon">▣</span> Attiva fotocamera</button>
+      <div class="status" id="scanStatus" role="status" hidden></div>
     </div>
-
-    <button class="btn btn-secondary btn-block" id="toggleCam" style="display:none">Disattiva fotocamera</button>
+    <button class="btn btn-secondary btn-block" id="toggleCam" hidden>Disattiva fotocamera</button>
   </div>
 
   <div class="card">
     <h2>Oppure inserisci il codice a mano</h2>
     <label for="manualCode">Matricola caldaia</label>
-    <input type="text" id="manualCode" placeholder="es. CH-2024-0091">
-    <button class="btn btn-primary btn-block" style="margin-top:14px" id="goManual">Vai alla scheda</button>
+    <input type="text" id="manualCode" placeholder="es. CH-2024-0091" autocapitalize="characters">
+    <button class="btn btn-primary btn-block mt-14" id="goManual">Vai alla scheda</button>
   </div>
 
   <div class="card">
     <h2>Demo rapida</h2>
-    <p class="lede" style="margin-bottom:12px">Caldaie di esempio, per provare ogni scenario senza stampare un QR.</p>
+    <p class="lede mb-12">Caldaie di esempio, per provare ogni scenario senza stampare un QR.</p>
     <div class="demo-links">
-      <a class="btn btn-secondary" href="caldaia.html?id=CH-2024-0091">
-        <span>CH-2024-0091</span>
-        <span class="chip ok">Centro collegato</span>
-      </a>
-      <a class="btn btn-secondary" href="caldaia.html?id=CH-2023-0044">
-        <span>CH-2023-0044</span>
-        <span class="chip warn">Da collegare</span>
-      </a>
-      <a class="btn btn-secondary" href="caldaia.html?id=CH-2021-0123">
-        <span>CH-2021-0123</span>
-        <span class="chip warn">Ricambi a pagamento</span>
-      </a>
-      <a class="btn btn-secondary" href="caldaia.html?id=CH-2022-0555">
-        <span>CH-2022-0555</span>
-        <span class="chip warn">Dati cliente da confermare</span>
-      </a>
-      <a class="btn btn-secondary" href="caldaia.html?id=CH-2025-0777">
-        <span>CH-2025-0777</span>
-        <span class="chip warn">Garanzia decaduta</span>
-      </a>
-      <a class="btn btn-secondary" href="caldaia.html?id=XX-9999-0000">
-        <span>XX-9999-0000</span>
-        <span class="chip warn">Non riconosciuta</span>
-      </a>
+      <a class="btn btn-secondary" href="caldaia.html?id=CH-2024-0091"><span>CH-2024-0091</span><span class="chip ok">Centro collegato</span></a>
+      <a class="btn btn-secondary" href="caldaia.html?id=CH-2023-0044"><span>CH-2023-0044</span><span class="chip warn">Da collegare</span></a>
+      <a class="btn btn-secondary" href="caldaia.html?id=CH-2021-0123"><span>CH-2021-0123</span><span class="chip warn">Ricambi a pagamento</span></a>
+      <a class="btn btn-secondary" href="caldaia.html?id=CH-2022-0555"><span>CH-2022-0555</span><span class="chip warn">Dati cliente da confermare</span></a>
+      <a class="btn btn-secondary" href="caldaia.html?id=CH-2025-0777"><span>CH-2025-0777</span><span class="chip warn">Garanzia decaduta</span></a>
+      <a class="btn btn-secondary" href="caldaia.html?id=XX-9999-0000"><span>XX-9999-0000</span><span class="chip warn">Non riconosciuta</span></a>
     </div>
   </div>
 
   <div class="card">
     <h2>Area riservata (demo)</h2>
-    <p class="lede" style="margin-bottom:12px">Tecnici, master e installatori accedono con un login (finto in questa demo). I clienti non devono accedere: basta inquadrare il QR sulla caldaia.</p>
+    <p class="lede mb-12">Tecnici, master e installatori accedono con un login (finto in questa demo). I clienti non devono accedere: basta inquadrare il QR sulla caldaia.</p>
     <a class="btn btn-secondary btn-block" href="login.html">Accesso tecnici e installatori</a>
   </div>
 
@@ -86,77 +60,13 @@
 </div>
 
 <script src="vendor/html5-qrcode.min.js"></script>
-<script src="app.js"></script>
-<script>
-  const statusEl = document.getElementById('scanStatus');
-  const toggleBtn = document.getElementById('toggleCam');
-  const startBtn = document.getElementById('scanStartBtn');
-  let scanner = null;
-  let camOn = false;
-
-  function goToId(rawText) {
-    let id = rawText.trim(), page = 'caldaia.html';
-    try {
-      const url = new URL(rawText);
-      const paramId = url.searchParams.get('id');
-      if (paramId) id = paramId;
-      const last = url.pathname.split('/').pop();
-      if (['caldaia.html', 'altro-marchio.html'].includes(last)) page = last;
-    } catch (e) {
-      // non era una URL, usiamo il testo così com'è
-    }
-    window.location.href = `${page}?id=${encodeURIComponent(id)}`;
-  }
-
-  function startScanner() {
-    startBtn.style.display = 'none';
-    statusEl.style.display = 'block';
-    toggleBtn.style.display = 'block';
-    statusEl.textContent = 'Avvio fotocamera…';
-    scanner = new Html5Qrcode('reader');
-    scanner.start(
-      { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 220, height: 220 } },
-      (decodedText) => {
-        statusEl.textContent = 'Codice letto, apro la scheda…';
-        scanner.stop().then(() => goToId(decodedText)).catch(() => goToId(decodedText));
-      },
-      () => { /* scansione in corso, nessun match ancora: normale, non è un errore */ }
-    ).then(() => { camOn = true; statusEl.textContent = 'In attesa di un codice…'; toggleBtn.textContent = 'Disattiva fotocamera'; })
-     .catch(() => {
-        statusEl.textContent = 'Fotocamera non disponibile — usa l\'inserimento manuale qui sotto.';
-        toggleBtn.style.display = 'none';
-        startBtn.style.display = 'flex';
-     });
-  }
-
-  function stopScanner() {
-    if (scanner && camOn) {
-      scanner.stop().then(() => {
-        camOn = false;
-        toggleBtn.style.display = 'none';
-        statusEl.style.display = 'none';
-        startBtn.style.display = 'flex';
-      });
-    }
-  }
-
-  startBtn.addEventListener('click', startScanner);
-  toggleBtn.addEventListener('click', () => {
-    if (camOn) stopScanner();
-  });
-
-  document.getElementById('goManual').addEventListener('click', () => {
-    const val = document.getElementById('manualCode').value;
-    if (val.trim()) goToId(val);
-  });
-
-  renderAuthBox(document.getElementById('authBox'));
-  document.getElementById('resetLink').addEventListener('click', (e) => {
-    e.preventDefault();
-    resetDb();
-    alert('Dati demo ripristinati.');
-  });
-</script>
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/regole.js"></script>
+<script src="js/dati.js"></script>
+<script src="js/sessione.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pagine/index.js"></script>
 </body>
 </html>
